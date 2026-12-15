@@ -35,8 +35,7 @@ import {
   type PlaceniPaket,
 } from '@/app/admin/actions';
 import { moveZahtevAsAdmin, copyZahtevToSlotsAsAdmin, swapSaZahtevomAsAdmin } from './zahtevi-actions';
-import SingleKlijentPicker from '@/components/SingleKlijentPicker';
-import GrupniKlijentiPicker from '@/components/GrupniKlijentiPicker';
+import KlijentIzborKompaktno from '@/components/KlijentIzborKompaktno';
 import StickyBar from '@/components/StickyBar';
 import KalendarVeza from '@/components/KalendarVeza';
 import Oblacic, { OblacicDugme, OblacicRed } from '@/components/Oblacic';
@@ -44,7 +43,7 @@ import BrzoPlacenoDugme from './BrzoPlacenoDugme';
 import UrediOtkazanCas from '@/components/UrediOtkazanCas';
 import ZumKalendara from '@/components/ZumKalendara';
 import useStickyThead from '@/components/useStickyThead';
-import { NAREDNIH_NEDELJA_COOKIE, NAREDNIH_NEDELJA_DEFAULT, NAREDNIH_NEDELJA_MAX, nazivNedelje } from '@/lib/kalendar-nedelje';
+import { NAREDNIH_NEDELJA_COOKIE, NAREDNIH_NEDELJA_DEFAULT, NAREDNIH_NEDELJA_MAX, PODSETNIK_COOKIE, nazivNedelje } from '@/lib/kalendar-nedelje';
 
 const DAY_NAMES = ['Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub', 'Ned'];
 
@@ -645,6 +644,7 @@ export default function AdminCalendarView({
   narednihNedelja = NAREDNIH_NEDELJA_DEFAULT,
   trenutnaNedelja,
   zum = 1,
+  podsetnikOtvoren: podsetnikOtvorenProp = false,
 }: {
   /** Naslov/filteri/legenda iznad kalendara (server-renderovani deo iz page.tsx). */
   headerContent?: React.ReactNode;
@@ -688,6 +688,8 @@ export default function AdminCalendarView({
   trenutnaNedelja: string;
   /** Zum kalendara (kolačić, po uređaju) – manji = više termina na ekranu. */
   zum?: number;
+  /** Da li je spisak datuma sa časovima bez instruktora rasklopljen (kolačić, po uređaju). */
+  podsetnikOtvoren?: boolean;
 }) {
   const router = useRouter();
   const [navigating, startNavigation] = useTransition();
@@ -706,6 +708,14 @@ export default function AdminCalendarView({
     if (n > narednihNedelja) startNedeljeTransition(() => router.refresh());
   };
   const [draggedTermId, setDraggedTermId] = useState<string | null>(null);
+
+  // Traka „bez instruktora“: podrazumevano skupljena u jedan red; rasklopljena/skupljena se pamti po uređaju.
+  const [podsetnikOtvoren, setPodsetnikOtvoren] = useState(podsetnikOtvorenProp);
+  const promeniPodsetnik = () => {
+    const n = !podsetnikOtvoren;
+    setPodsetnikOtvoren(n);
+    document.cookie = `${PODSETNIK_COOKIE}=${n ? 1 : 0}; path=/; max-age=31536000; samesite=lax`;
+  };
 
   // Lokalna kopija termina – omogućava optimističku primenu swap-a (ekran se menja odmah, pre nego
   // što server potvrdi). Sinhronizuje se sa serverom kad god page.tsx pošalje sveže podatke
@@ -1834,6 +1844,7 @@ export default function AdminCalendarView({
             : bulkMode
               ? { label: `Potvrdi zakazivanje (${bulkSlots.size})`, disabled: bulkDisabled, color: 'bg-emerald-600 hover:bg-emerald-700' }
               : null;
+  const bulkPolje = 'max-w-[12rem] rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm text-stone-800';
   const runActiveConfirm = () => runMutation(async () => {
     if (paidMode) await confirmPaid();
     else if (cancelMode) await confirmCancel();
@@ -1936,11 +1947,23 @@ export default function AdminCalendarView({
         />
       )}
       {podsetnikDatumi.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-          <span className="font-semibold">
-            ⚠ Datumi sa terminima bez instruktora/učionice: {podsetnikDatumi.length}
-          </span>
-          <span className="flex flex-wrap gap-2.5 pt-1">
+        <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
+          <button
+            type="button"
+            aria-expanded={podsetnikOtvoren}
+            onClick={promeniPodsetnik}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            <span className="font-semibold">
+              ⚠ Časovi bez instruktora/učionice: {podsetnikDatumi.length}{' '}
+              {podsetnikDatumi.length % 10 === 1 && podsetnikDatumi.length % 100 !== 11 ? 'datum' : 'datuma'}
+            </span>
+            <span className="ml-auto shrink-0 rounded-md bg-amber-200 px-2 py-0.5 text-xs font-semibold hover:bg-amber-300">
+              {podsetnikOtvoren ? 'Sakrij ▴' : 'Prikaži datume ▾'}
+            </span>
+          </button>
+          {podsetnikOtvoren && (
+          <span className="flex flex-wrap gap-2.5 pb-1 pt-2.5">
             {podsetnikDatumi.map((d) => (
               <span key={d} className="relative inline-flex">
                 <button
@@ -1962,10 +1985,12 @@ export default function AdminCalendarView({
               </span>
             ))}
           </span>
+          )}
         </div>
       )}
       {/* Zamrznuta (sticky) je ISKLJUČIVO ova traka: dugmići modova, period sa Prethodna/Sledeća,
-          potvrda aktivnog moda i Print. Polja i čipovi modova nisu ovde, da ne bi zauzeli ekran dok se skroluje. */}
+          potvrda aktivnog moda i Print, i (u jednom redu) polja za „Zakaži više časova“. Polja i čipovi ostalih
+          modova nisu ovde, da ne bi zauzeli ekran dok se skroluje. */}
       <StickyBar enabled minWidth={600} topOffset={0} className="mb-4 rounded-xl border border-stone-200 bg-white p-3">
         <div className="flex items-center gap-3 flex-nowrap overflow-x-auto overscroll-x-contain whitespace-nowrap [&>*]:shrink-0 lg:flex-wrap lg:overflow-visible lg:whitespace-normal">
           <button
@@ -2092,9 +2117,119 @@ export default function AdminCalendarView({
             </Link>
           </div>
         </div>
+        {/* Zakaži više časova: sve u jednom redu i zamrznuto zajedno sa trakom – bira se dok se skroluje kalendar.
+            Potvrda je „✓ Potvrdi zakazivanje (N)“ desno u traci. */}
+        {bulkMode && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-2 text-sm">
+            <label className="flex shrink-0 items-center gap-1.5 font-medium text-stone-700" title="Više dece odjednom u istim terminima">
+              <input
+                type="checkbox"
+                checked={bulkGroupMode}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setBulkGroupMode(checked);
+                  // Grupa zahteva instruktora (zahtevi_za_cas ne podržavaju grupu) – ako nema
+                  // izabranog, uzmi prvog da forma odmah bude ispravna.
+                  if (checked && !bulkInstructorChoice) setBulkInstructorChoice(instructorsList[0]?.id ?? '');
+                  if (checked && !bulkTermCategoryId) setBulkTermCategoryId(grupneKategorije[0]?.id ?? '');
+                }}
+              />
+              Grupa
+            </label>
+            {bulkGroupMode ? (
+              <KlijentIzborKompaktno
+                visestruko
+                clients={clients}
+                value={bulkGroupClientIds}
+                onChange={setBulkGroupClientIds}
+                ariaLabel="Deca (grupa)"
+                className="w-full sm:w-64"
+              />
+            ) : (
+              <KlijentIzborKompaktno
+                clients={clients}
+                value={bulkClientId}
+                onChange={setBulkClientId}
+                ariaLabel="Dete"
+                className="w-full sm:w-64"
+              />
+            )}
+            {bulkGroupMode && (
+              <select
+                aria-label="Kategorija termina"
+                title="Kategorija termina"
+                value={bulkTermCategoryId}
+                onChange={(e) => setBulkTermCategoryId(e.target.value)}
+                className={bulkPolje}
+              >
+                {grupneKategorije.length === 0 && <option value="">— nema grupnih kategorija —</option>}
+                {grupneKategorije.map((c) => (
+                  <option key={c.id} value={c.id}>{c.naziv}</option>
+                ))}
+              </select>
+            )}
+            <select
+              aria-label="Vrsta časa"
+              title="Vrsta časa (nije obavezno)"
+              value={bulkTermTypeId}
+              onChange={(e) => setBulkTermTypeId(e.target.value)}
+              className={bulkPolje}
+            >
+              <option value="">— vrsta časa —</option>
+              {termTypes.map((tt) => (
+                <option key={tt.id} value={tt.id}>{tt.naziv}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Instruktor"
+              title="Instruktor"
+              value={bulkInstructorChoice}
+              onChange={(e) => setBulkInstructorChoice(e.target.value)}
+              className={bulkPolje}
+            >
+              {!bulkGroupMode && <option value="">bez instruktora (zahtev)</option>}
+              {bulkGroupMode && !bulkInstructorChoice && <option value="">— instruktor —</option>}
+              {instructorsList.map((i) => (
+                <option key={i.id} value={i.id}>{i.ime} {i.prezime}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Učionica"
+              title="Učionica"
+              value={bulkClassroomChoice}
+              onChange={(e) => setBulkClassroomChoice(e.target.value)}
+              className={bulkPolje}
+            >
+              <option value="">bez učionice</option>
+              {classroomsList.map((c) => (
+                <option key={c.id} value={c.id}>{c.naziv}</option>
+              ))}
+            </select>
+            <input
+              id="bulk-napomena"
+              type="text"
+              aria-label="Napomena za sve izabrane časove"
+              title="Napomena za sve izabrane časove (nije obavezno)"
+              value={bulkNapomena}
+              maxLength={500}
+              onChange={(e) => setBulkNapomena(e.target.value)}
+              placeholder="Napomena za sve (nije obavezno)"
+              className="min-w-[10rem] flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800"
+            />
+            {/* Na računaru je „✓ Potvrdi zakazivanje“ desno u traci; na tabletu/telefonu taj red klizi, pa i ovde. */}
+            <button
+              type="button"
+              onClick={() => runMutation(confirmBulk)}
+              disabled={bulkDisabled}
+              className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 lg:hidden"
+            >
+              ✓ Potvrdi ({bulkSlots.size})
+            </button>
+          </div>
+        )}
       </StickyBar>
       {/* Polja/potvrde/čipovi aktivnog moda – NIJE zamrznuto, ide normalno u toku stranice, iznad kalendara. */}
-      {(swapMode || copyMode || deleteMode || bulkMode || assignMode || blockMode || paidMode || cancelMode || moveMode) && (
+      {(swapMode || copyMode || deleteMode || assignMode || blockMode || paidMode || cancelMode || moveMode) && (
         <div className="mb-4 rounded-xl border border-stone-200 bg-white p-3 space-y-3">
           {paidMode && (
             <div className="flex flex-col gap-2 text-sm">
@@ -2566,132 +2701,6 @@ export default function AdminCalendarView({
                   <span className="text-stone-400 text-xs">kliknite jedan ili više praznih/slobodnih slotova da ih izaberete kao mete</span>
                 </div>
               )}
-            </div>
-          )}
-          {bulkMode && (
-            <div className="flex flex-col gap-3 text-sm">
-              <label className="flex items-center gap-1.5 text-stone-700">
-                <input
-                  type="checkbox"
-                  checked={bulkGroupMode}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setBulkGroupMode(checked);
-                    // Grupa zahteva instruktora (zahtevi_za_cas ne podržavaju grupu) – ako nema
-                    // izabranog, uzmi prvog da forma odmah bude ispravna.
-                    if (checked && !bulkInstructorChoice) setBulkInstructorChoice(instructorsList[0]?.id ?? '');
-                    if (checked && !bulkTermCategoryId) setBulkTermCategoryId(grupneKategorije[0]?.id ?? '');
-                  }}
-                />
-                Grupa (više dece odjednom u istim terminima)
-              </label>
-              <div className="flex flex-wrap items-end gap-3">
-                {bulkGroupMode ? (
-                  <div className="min-w-[260px]">
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Deca (grupa)</label>
-                    <GrupniKlijentiPicker
-                      clients={clients}
-                      selectedIds={bulkGroupClientIds}
-                      onSelectionChange={setBulkGroupClientIds}
-                      inputId="admin-bulk-grupni-klijenti-search"
-                      listMaxHeightClassName="max-h-20"
-                    />
-                  </div>
-                ) : (
-                  <div className="min-w-[220px]">
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Dete</label>
-                    <SingleKlijentPicker
-                      clients={clients}
-                      value={bulkClientId}
-                      onChange={setBulkClientId}
-                      inputId="admin-bulk-klijent-search"
-                      listMaxHeightClassName="max-h-20"
-                    />
-                  </div>
-                )}
-                {bulkGroupMode && (
-                  <div className="min-w-[200px]">
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Kategorija termina</label>
-                    <select
-                      value={bulkTermCategoryId}
-                      onChange={(e) => setBulkTermCategoryId(e.target.value)}
-                      className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800 bg-white"
-                    >
-                      {grupneKategorije.length === 0 && <option value="">— nema grupnih kategorija —</option>}
-                      {grupneKategorije.map((c) => (
-                        <option key={c.id} value={c.id}>{c.naziv}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                <div className="min-w-[200px]">
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Vrsta časa</label>
-                  <select
-                    value={bulkTermTypeId}
-                    onChange={(e) => setBulkTermTypeId(e.target.value)}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800 bg-white"
-                  >
-                    <option value="">— (nije obavezno) —</option>
-                    {termTypes.map((tt) => (
-                      <option key={tt.id} value={tt.id}>{tt.naziv}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="min-w-[180px]">
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Instruktor</label>
-                  <select
-                    value={bulkInstructorChoice}
-                    onChange={(e) => setBulkInstructorChoice(e.target.value)}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800 bg-white"
-                  >
-                    {!bulkGroupMode && <option value="">bez instruktora (zahtev)</option>}
-                    {bulkGroupMode && !bulkInstructorChoice && <option value="">— izaberite instruktora —</option>}
-                    {instructorsList.map((i) => (
-                      <option key={i.id} value={i.id}>{i.ime} {i.prezime}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="min-w-[160px]">
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Učionica</label>
-                  <select
-                    value={bulkClassroomChoice}
-                    onChange={(e) => setBulkClassroomChoice(e.target.value)}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800 bg-white"
-                  >
-                    <option value="">bez učionice</option>
-                    {classroomsList.map((c) => (
-                      <option key={c.id} value={c.id}>{c.naziv}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="min-w-[200px] flex-1 sm:max-w-sm">
-                  <label htmlFor="bulk-napomena" className="block text-xs font-medium text-stone-700 mb-1">
-                    Napomena (za sve izabrane časove)
-                  </label>
-                  <input
-                    id="bulk-napomena"
-                    type="text"
-                    value={bulkNapomena}
-                    maxLength={500}
-                    onChange={(e) => setBulkNapomena(e.target.value)}
-                    placeholder="npr. nadoknada – nije obavezno"
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => runMutation(confirmBulk)}
-                  disabled={bulkDisabled}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Potvrdi ({bulkSlots.size})
-                </button>
-              </div>
-              <span className="text-stone-400 text-xs max-w-md">
-                {bulkGroupMode
-                  ? 'Izaberite grupu dece, kategoriju termina (grupna), instruktora i kliknite termine na kalendaru – ista grupa/instruktor/učionica/vrsta časa za sve izabrane slotove.'
-                  : 'Izaberite dete, pa kliknite termine na kalendaru (bilo prazne ili zauzete). Bez instruktora – pravi se zahtev (učionica, ako je izabrana, ide uz zahtev) koji bilo koji predavač preuzima na svom Dashboard → Zahtevi. Sa izabranim instruktorom – odmah se zakazuju pravi termini, isti instruktor/učionica/vrsta časa za sve izabrane slotove.'}
-              </span>
             </div>
           )}
         </div>

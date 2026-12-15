@@ -165,8 +165,9 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             </li>
             <li><Ui>+ Dodaj još termin u ovom slotu</Ui> ispod postojećih = još jedan paralelan termin u istom vremenu (drugi instruktor/učionica).</li>
             <li>
-              Žuta traka na vrhu „termini bez instruktora/učionice“: klik na datum vodi pravo do tog časa. <Ui>✕</Ui> u ćošku datuma (uz
-              potvrdu) uklanja samo podsetnik za taj dan – časovi ostaju na kalendaru; nov čas bez instruktora tog dana ga vraća.
+              Žuta traka na vrhu „Časovi bez instruktora/učionice: N datuma“ je skupljena u jedan red – <Ui>Prikaži datume ▾</Ui> je
+              rasklapa (<Ui>Sakrij ▴</Ui> skuplja; pamti se za taj uređaj). Klik na datum vodi pravo do tog časa. <Ui>✕</Ui> u ćošku datuma
+              (uz potvrdu) uklanja samo podsetnik za taj dan – časovi ostaju na kalendaru; nov čas bez instruktora tog dana ga vraća.
             </li>
             <li><Ui>🖨 Print / PDF</Ui> = raspored spreman za štampu ili čuvanje kao PDF.</li>
             <li>Kalendar se sam osvežava kad bilo ko nešto promeni (drugi admin, predavač, nova uplata) – ne treba F5.</li>
@@ -327,17 +328,20 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
 
           <Podnaslov>Zakaži više časova – jedno dete (ili grupa) u više termina odjednom</Podnaslov>
           <Koraci>
-            <li>Kliknite <Ui>Zakaži više časova</Ui>.</li>
             <li>
-              Izaberite dete. Za grupu čekirajte <Ui>Grupa (više dece odjednom u istim terminima)</Ui>, označite decu i izaberite grupnu
-              kategoriju.
+              Kliknite <Ui>Zakaži više časova</Ui>. Sva polja se pojave u jednom redu u traci na vrhu i ostaju vidljiva dok skrolujete
+              kalendar.
+            </li>
+            <li>
+              Izaberite dete: kliknite polje <Ui>Dete…</Ui> i kucajte ime, pa izaberite iz liste. Za grupu čekirajte <Ui>Grupa</Ui>, u
+              polju <Ui>Deca (grupa)…</Ui> označite decu i izaberite grupnu kategoriju.
             </li>
             <li>
               Po želji: instruktor, učionica, vrsta časa. Bez instruktora („bez instruktora (zahtev)“) časovi čekaju da ih predavač preuzme;
               grupa mora imati instruktora.
             </li>
             <li>
-              Po želji <Ui>Napomena (za sve izabrane časove)</Ui>, npr. „nadoknada“ – ista ide na sve časove koji se sada zakazuju. U
+              Po želji <Ui>Napomena za sve</Ui>, npr. „nadoknada“ – ista ide na sve časove koji se sada zakazuju. U
               rasporedu se ne ispisuje: termin dobije 💬, a tekst se vidi u oblačiću kad se mišem pređe preko termina.
             </li>
             <li>

@@ -6,6 +6,9 @@ export const NAREDNIH_NEDELJA_COOKIE = 'kalendar_narednih_nedelja';
 export const NAREDNIH_NEDELJA_DEFAULT = 2;
 export const NAREDNIH_NEDELJA_MAX = 8;
 
+/** Traka „časovi bez instruktora“ na kalendaru: '1' = spisak datuma rasklopljen (po uređaju). */
+export const PODSETNIK_COOKIE = 'kalendar_podsetnik_bez_instruktora';
+
 export function parseNarednihNedelja(v: string | undefined | null): number {
   const n = Number(v);
   if (v == null || v === '' || !Number.isInteger(n)) return NAREDNIH_NEDELJA_DEFAULT;

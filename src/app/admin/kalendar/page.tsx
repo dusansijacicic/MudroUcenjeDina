@@ -11,7 +11,7 @@ import { AUTO_SPILLOVER_NAPOMENA } from '@/lib/constants';
 import { VRSTA_BEZ, VRSTA_TESTIRANJE } from '@/lib/kalendar-filter';
 import { getTermTypes, getTermCategories, type PlaceniPaket } from '@/app/admin/actions';
 import { mapBlokada, mapNedeljna, nedeljneUDatume, type BlokiranTermin } from '@/lib/blokade';
-import { NAREDNIH_NEDELJA_COOKIE, parseNarednihNedelja } from '@/lib/kalendar-nedelje';
+import { NAREDNIH_NEDELJA_COOKIE, PODSETNIK_COOKIE, parseNarednihNedelja } from '@/lib/kalendar-nedelje';
 import { ZUM_COOKIE, parseZum } from '@/lib/kalendar-zum';
 import { merenje } from '@/lib/merenje';
 import { readCalendarRpc } from '@/lib/calendar-rpc';
@@ -447,6 +447,7 @@ export default async function AdminKalendarPage({
         narednihNedelja={narednihNedelja}
         trenutnaNedelja={trenutnaNedelja}
         zum={zum}
+        podsetnikOtvoren={kolacici.get(PODSETNIK_COOKIE)?.value === '1'}
         singleDay={singleDay}
         monthStart={monthStart}
         maxTerminaPoSlotu={maxTerminaPoSlotu}
