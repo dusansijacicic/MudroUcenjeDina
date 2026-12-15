@@ -251,15 +251,17 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
           <SemaModovi />
           <Napomena>
             Svi modovi rade isto: <strong>uključite dugme</strong> (postane obojeno) → <strong>kliknite termine</strong> na kalendaru →{' '}
-            <strong>potvrdite</strong> zelenim dugmetom gore desno, pored <Ui>Print / PDF</Ui>. Ponovni klik na dugme moda ga isključuje.
-            Dok je mod uključen, kalendar se ne osvežava sam (da se ništa ne pomeri dok birate).
+            <strong>potvrdite</strong> zelenim dugmetom gore desno, pored <Ui>Print / PDF</Ui> (na tabletu/telefonu i na kraju reda sa
+            poljima). Polja uključenog moda su u jednom redu odmah ispod dugmića i ostaju vidljiva dok skrolujete; izabrano se vidi
+            obeleženo na kalendaru, a broj na dugmetu za potvrdu. Ponovni klik na dugme moda ga isključuje. Dok je mod uključen,
+            kalendar se ne osvežava sam (da se ništa ne pomeri dok birate).
           </Napomena>
 
           <Podnaslov>Swap – zamena dva termina (slika iznad)</Podnaslov>
           <Koraci>
             <li>Kliknite <Ui>Swap</Ui>.</li>
             <li>Čekirajte šta se menja: <Ui>Termin</Ui> (vreme), <Ui>Instruktor</Ui>, <Ui>Učionica</Ui> i/ili <Ui>Klijent</Ui>.</li>
-            <li>Kliknite prvi, pa drugi termin.</li>
+            <li>Kliknite prvi, pa drugi termin (pojave se u redu kao „1 ⇄ 2“; ✕ poništava izbor).</li>
             <li>Kliknite <Ui>✓ Potvrdi zamenu</Ui>.</li>
           </Koraci>
           <Napomena>
@@ -272,7 +274,7 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
 
           <Podnaslov>Copy – kopiranje termina</Podnaslov>
           <Koraci>
-            <li>Kliknite <Ui>Copy</Ui>, pa termin koji kopirate („Kopiraj iz:“ pokazuje koji je izabran).</li>
+            <li>Kliknite <Ui>Copy</Ui>, pa termin koji kopirate (pojavi se u redu ispod dugmića; ✕ poništava izbor).</li>
             <li>Čekirajte šta se kopira (instruktor, učionica, dete); po želji izaberite drugu vrstu časa.</li>
             <li>Kliknite jednu ili više praznih ćelija gde ide kopija.</li>
             <li>Kliknite <Ui>✓ Potvrdi kopiranje (N)</Ui>. Održano i plaćeno se ne prenose.</li>
@@ -357,7 +359,7 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             <li>Kliknite <Ui>Dodeli instruktora/učionicu/vrstu/napomenu</Ui>.</li>
             <li>
               Izaberite instruktora i/ili učionicu i/ili vrstu časa i/ili upišite napomenu (bilo koja kombinacija, može i samo napomena;
-              „ne menjaj“ i prazno polje = ostaje kako je). Napomena se dopisuje ispod postojeće; čekirano <Ui>zameni postojeću napomenu</Ui>{' '}
+              „ne menjaj“ i prazno polje = ostaje kako je). Napomena se dopisuje ispod postojeće; čekirano <Ui>zameni napomenu</Ui>{' '}
               je zamenjuje (prazno + čekirano = briše napomenu).
             </li>
             <li>Kliknite termine i narandžaste časove bez instruktora kojima to dodeljujete.</li>
@@ -375,7 +377,7 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
           <Koraci>
             <li>Kliknite <Ui>Označi plaćeno</Ui> (nedeljni ili dnevni prikaz).</li>
             <li>
-              Podrazumevano je paket od 6 časova. Ako je plaćen samo jedan čas, čekirajte <Ui>samo ovaj čas (umesto paketa od 6)</Ui> –
+              Podrazumevano je paket od 6 časova. Ako je plaćen samo jedan čas, čekirajte <Ui>samo ovaj čas (umesto 6)</Ui> –
               važi za sve što označite do potvrde.
             </li>
             <li>
@@ -416,8 +418,8 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
           <Koraci>
             <li>Kliknite <Ui>Blokiraj termin(e)</Ui>. U ovom modu vide se svi časovi, i oni bez instruktora i učionice.</li>
             <li>
-              <Ui>Za koga</Ui>: <Ui>Svi instruktori (ceo termin)</Ui> – niko ne može da zakaže; ili <Ui>Samo [instruktor]</Ui> – samo on ne
-              može dobiti čas, ostali rade normalno. Upišite razlog u <Ui>Napomena – zašto se blokira</Ui> (npr. praznik, sastanak).
+              Prvo polje u redu: <Ui>Svi instruktori (ceo termin)</Ui> – niko ne može da zakaže; ili <Ui>Samo [instruktor]</Ui> – samo on
+              ne može dobiti čas, ostali rade normalno. Razlog upišite u polje <Ui>Zašto se blokira</Ui> (npr. praznik, sastanak).
             </li>
             <li>Kliknite ćelije (dan + vreme) koje zatvarate. Postojeći časovi u njima i dalje se mogu otvoriti ili prevući na drugo vreme.</li>
             <li>

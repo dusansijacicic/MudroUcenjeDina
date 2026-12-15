@@ -275,6 +275,38 @@ const SwapContext = createContext<SwapContextValue>({
 /** Izbor u modu Dodeli: izabrani časovi se vraćaju u zahteve bez instruktora (a ne "ne menjaj instruktora"). */
 const BEZ_INSTRUKTORA = '__bez__';
 
+/** Mali „čip“ u traci modova: izabran termin/mesto (sa ✕), ili sivo šta treba kliknuti. */
+function IzborCip({
+  tekst,
+  prazno,
+  ton = 'amber',
+  naslov,
+  onUkloni,
+}: {
+  tekst?: string | null;
+  prazno: string;
+  ton?: 'amber' | 'zeleno';
+  naslov?: string;
+  onUkloni?: () => void;
+}) {
+  if (!tekst) return <span className="text-stone-400">{prazno}</span>;
+  return (
+    <span
+      title={naslov ? `${tekst}\n${naslov}` : tekst}
+      className={`inline-flex max-w-[18rem] items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${
+        ton === 'zeleno' ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-amber-400 bg-amber-50 text-amber-900'
+      }`}
+    >
+      <span className="truncate">{tekst}</span>
+      {onUkloni && (
+        <button type="button" aria-label="Poništi izbor" onClick={onUkloni} className="shrink-0 leading-none text-stone-500 hover:text-red-600">
+          ✕
+        </button>
+      )}
+    </span>
+  );
+}
+
 /** Čas deteta izabran u modu „Označi plaćeno“ (predavanje „p:id“ ili zahtev „z:id“). paketId = već
  * postoji oznaka baš od ovog časa → izbor znači da se ona uklanja. */
 type PaidPick = {
@@ -1845,7 +1877,7 @@ export default function AdminCalendarView({
             : bulkMode
               ? { label: `Potvrdi zakazivanje (${bulkSlots.size})`, disabled: bulkDisabled, color: 'bg-emerald-600 hover:bg-emerald-700' }
               : null;
-  const bulkPolje = 'max-w-[12rem] rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm text-stone-800';
+  const poljeTrake = 'max-w-[12rem] rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm text-stone-800';
   const runActiveConfirm = () => runMutation(async () => {
     if (paidMode) await confirmPaid();
     else if (cancelMode) await confirmCancel();
@@ -1977,10 +2009,16 @@ export default function AdminCalendarView({
           </span>
         </div>
       )}
-      {/* Zamrznuta (sticky) je ISKLJUČIVO ova traka: dugmići modova, period sa Prethodna/Sledeća,
-          potvrda aktivnog moda i Print, i (u jednom redu) polja za „Zakaži više časova“. Polja i čipovi ostalih
-          modova nisu ovde, da ne bi zauzeli ekran dok se skroluje. */}
-      <StickyBar enabled minWidth={600} topOffset={0} className="mb-4 rounded-xl border border-stone-200 bg-white p-3">
+      {/* Zamrznuta (sticky) traka: dugmići modova, period sa Prethodna/Sledeća, potvrda aktivnog moda i Print,
+          a ispod – u jednom redu – polja uključenog moda (bez objašnjenja), da ostanu vidljiva dok se skroluje. */}
+      {/* Dok je neki mod uključen, traka (sa redom njegovih polja) je zamrznuta na svakom ekranu, i na telefonu;
+          inače tek od 600px, da na telefonu ne zauzima ekran bez potrebe. */}
+      <StickyBar
+        enabled
+        minWidth={swapMode || copyMode || deleteMode || bulkMode || assignMode || blockMode || paidMode || cancelMode || moveMode ? 0 : 600}
+        topOffset={0}
+        className="mb-4 rounded-xl border border-stone-200 bg-white p-3"
+      >
         <div className="flex items-center gap-3 flex-nowrap overflow-x-auto overscroll-x-contain whitespace-nowrap [&>*]:shrink-0 lg:flex-wrap lg:overflow-visible lg:whitespace-normal">
           <button
             type="button"
@@ -2149,7 +2187,7 @@ export default function AdminCalendarView({
                 title="Kategorija termina"
                 value={bulkTermCategoryId}
                 onChange={(e) => setBulkTermCategoryId(e.target.value)}
-                className={bulkPolje}
+                className={poljeTrake}
               >
                 {grupneKategorije.length === 0 && <option value="">— nema grupnih kategorija —</option>}
                 {grupneKategorije.map((c) => (
@@ -2162,7 +2200,7 @@ export default function AdminCalendarView({
               title="Vrsta časa (nije obavezno)"
               value={bulkTermTypeId}
               onChange={(e) => setBulkTermTypeId(e.target.value)}
-              className={bulkPolje}
+              className={poljeTrake}
             >
               <option value="">— vrsta časa —</option>
               {termTypes.map((tt) => (
@@ -2174,7 +2212,7 @@ export default function AdminCalendarView({
               title="Instruktor"
               value={bulkInstructorChoice}
               onChange={(e) => setBulkInstructorChoice(e.target.value)}
-              className={bulkPolje}
+              className={poljeTrake}
             >
               {!bulkGroupMode && <option value="">bez instruktora (zahtev)</option>}
               {bulkGroupMode && !bulkInstructorChoice && <option value="">— instruktor —</option>}
@@ -2187,7 +2225,7 @@ export default function AdminCalendarView({
               title="Učionica"
               value={bulkClassroomChoice}
               onChange={(e) => setBulkClassroomChoice(e.target.value)}
-              className={bulkPolje}
+              className={poljeTrake}
             >
               <option value="">bez učionice</option>
               {classroomsList.map((c) => (
@@ -2216,425 +2254,58 @@ export default function AdminCalendarView({
             </button>
           </div>
         )}
-      </StickyBar>
-      {/* Polja/potvrde/čipovi aktivnog moda – NIJE zamrznuto, ide normalno u toku stranice, iznad kalendara. */}
-      {(swapMode || copyMode || deleteMode || assignMode || blockMode || paidMode || cancelMode || moveMode) && (
-        <div className="mb-4 rounded-xl border border-stone-200 bg-white p-3 space-y-3">
-          {paidMode && (
-            <div className="flex flex-col gap-2 text-sm">
-              {!paketiMigracija && (
-                <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
-                  Prvo pokrenite migraciju <code className="rounded bg-white px-1">049_placeni_paketi.sql</code> u Supabase SQL Editoru.
-                </p>
-              )}
-              <div className="flex items-center gap-3 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => runMutation(confirmPaid)}
-                  disabled={paidDisabled}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Potvrdi plaćeno ({paidSelection.size})
-                </button>
-                <label className="flex items-center gap-1.5 font-medium text-stone-700">
-                  <input type="checkbox" checked={paidSamoJedan} onChange={(e) => setPaidSamoJedan(e.target.checked)} />
-                  samo ovaj čas (umesto paketa od 6)
-                </label>
-                <span className="text-sm text-stone-500">
-                  {paidSamoJedan
-                    ? 'kliknite dete u terminu koji je plaćen – plaćen je samo taj jedan čas.'
-                    : 'kliknite dete u terminu od kog je plaćeno – taj čas i sledećih 5 časova tog deteta su plaćeni, bez obzira na vrstu časa.'}{' '}
-                  Može se označiti sve što je na kalendaru: i časovi bez instruktora, učionice ili vrste (čas bez vrste ide uz poslednju
-                  plaćenu vrstu). Klik na sam termin ili na „Nastavak dužeg časa“ bira svu decu u njemu. Dete sa „💰“: klik uklanja tu
-                  oznaku. Dete na <strong>testiranju</strong>: klik = to testiranje je plaćeno. <strong>Otkazan</strong> čas: klik = naplaćen.
-                  {view === 'mesec' && <strong className="text-stone-700"> Za izbor pređite na nedeljni ili dnevni prikaz.</strong>}
-                </span>
-              </div>
-              {paidSelection.size > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {[...paidSelection.values()].map((p) => (
-                    <span
-                      key={p.key}
-                      className={`rounded-full border px-2 py-0.5 text-xs ${
-                        p.paketId || p.ukloni ? 'border-red-300 bg-red-50 text-red-800' : 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                      }`}
-                    >
-                      {p.testiranje
-                        ? p.ukloni
-                          ? '✕ nije plaćeno: '
-                          : '✓ plaćeno testiranje: '
-                        : p.otkazan
-                        ? p.ukloni
-                          ? '✕ nije naplaćeno: '
-                          : '✓ naplaćen otkazan: '
-                        : p.paketId
-                        ? '✕ ukloni: '
-                        : paidSamoJedan
-                        ? '✓ 1 čas: '
-                        : '✓ 6 časova od: '}
-                      {formatShortDate(p.date)} {TIME_SLOTS[p.slot] ?? ''} · {p.label}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          {blockMode && (
-            <div className="flex flex-col gap-2 text-sm">
-              <div className="flex flex-wrap items-end gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Za koga</label>
-                  <select
-                    value={blockInstructorId}
-                    onChange={(e) => setBlockInstructorId(e.target.value)}
-                    className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
-                  >
-                    <option value="">Svi instruktori (ceo termin)</option>
-                    {instructorsList.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        Samo {i.ime} {i.prezime}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="min-w-[260px] flex-1 max-w-xl">
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Napomena – zašto se blokira</label>
-                  <input
-                    type="text"
-                    value={blockNapomena}
-                    onChange={(e) => setBlockNapomena(e.target.value)}
-                    placeholder="npr. praznik, sređivanje učionica, sastanak…"
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => runMutation(confirmBlock)}
-                  disabled={blockDisabled}
-                  className="px-3 py-2 rounded-lg text-sm font-medium bg-stone-800 text-white hover:bg-stone-900 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Blokiraj ({blockSlots.size})
-                </button>
-                <span className="text-stone-400 text-xs">kliknite termine na kalendaru koje blokirate</span>
-              </div>
-              {blockConflicts.length > 0 && (
-                <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-800">
-                  <p className="font-medium">U izabranim terminima već je zakazano ({blockConflicts.length}) – ako blokirate, treba ih premestiti:</p>
-                  <ul className="mt-1 list-disc list-inside text-xs space-y-0.5">
-                    {blockConflicts.map((c) => (
-                      <li key={c.key}>{c.label}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-          {deleteMode && (
-            <div className="flex items-center gap-3 flex-wrap text-sm">
-              <button
-                type="button"
-                onClick={() => runMutation(confirmDelete)}
-                disabled={deleteDisabled}
-                className="px-3 py-1.5 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Potvrdi brisanje ({deleteCount})
-              </button>
-              <span className="text-sm text-stone-400">
-                kliknite termine (i sive otkazane/zahteve) da ih označite, klik ponovo za deselekciju – ovo je trajno brisanje BEZ TRAGA, ne otkazivanje
-              </span>
-            </div>
-          )}
-          {cancelMode && (
-            <div className="flex flex-col gap-2 text-sm">
-              <div className="flex items-center gap-3 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => runMutation(confirmCancel)}
-                  disabled={cancelDisabled}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium bg-stone-700 text-white hover:bg-stone-800 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Potvrdi otkazivanje ({cancelSelection.size})
-                </button>
-                <span className="text-sm text-stone-500">
-                  kliknite dete u terminu, dete na testiranju ili narandžasti čas bez instruktora koje otkazuje – ostaje sivo
-                  „otkazano“ na kalendaru i na profilu deteta (testiranje: u Istoriji testiranja). Za brisanje bez traga koristite Delete.
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <label htmlFor="otkazi-razlog" className="flex min-w-0 flex-1 items-center gap-2 font-medium text-stone-700 sm:max-w-md">
-                  Razlog
-                  <input
-                    id="otkazi-razlog"
-                    type="text"
-                    value={cancelRazlog}
-                    maxLength={300}
-                    onChange={(e) => setCancelRazlog(e.target.value)}
-                    placeholder="npr. bolest, javili kasno (nije obavezno)"
-                    className="min-w-0 flex-1 rounded-md border border-stone-300 px-2 py-1 text-sm font-normal"
-                  />
-                </label>
-                <label htmlFor="otkazi-naplaceno" className="flex items-center gap-1.5 font-medium text-stone-700">
-                  <input id="otkazi-naplaceno" type="checkbox" checked={cancelNaplaceno} onChange={(e) => setCancelNaplaceno(e.target.checked)} />
-                  naplaćeno (računa se u plaćene časove deteta)
-                </label>
-              </div>
-              {cancelSelection.size > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {[...cancelSelection.entries()].map(([key, label]) => (
-                    <span key={key} className="rounded-full border border-stone-400 bg-stone-100 px-2 py-0.5 text-xs text-stone-800">
-                      ✕ {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          {moveMode && (
-            <div className="flex items-center gap-3 flex-wrap text-sm">
-              <button
-                type="button"
-                onClick={() => runMutation(confirmMove)}
-                disabled={moveDisabled}
-                className="px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Potvrdi premeštanje
-              </button>
-              {moveSource ? (
-                <span className="rounded-full border border-amber-400 bg-amber-50 px-2 py-0.5 text-xs text-amber-900">{moveSource.label}</span>
-              ) : (
-                <span className="text-stone-500">1) kliknite termin koji premeštate</span>
-              )}
-              <span className="text-stone-400">→</span>
-              {moveTarget ? (
-                <span className="rounded-full border border-emerald-400 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-900">
-                  {formatShortDate(moveTarget.date)} {TIME_SLOTS[moveTarget.slot] ?? ''}
-                </span>
-              ) : (
-                <span className="text-stone-500">2) kliknite novo mesto („Premesti ovde“)</span>
-              )}
-              <span className="w-full text-xs text-stone-400">
-                Premešta se ceo termin sa svom decom ili narandžasti čas bez instruktora – isto kao prevlačenje mišem na računaru.
-              </span>
-            </div>
-          )}
-          {assignMode && (
-            <div className="flex flex-col gap-2 text-sm">
-              <div className="flex items-center gap-3 flex-wrap">
-                <select
-                  value={assignInstructorChoice}
-                  onChange={(e) => setAssignInstructorChoice(e.target.value)}
-                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800 bg-white"
-                >
-                  <option value="">ne menjaj instruktora</option>
-                  <option value={BEZ_INSTRUKTORA}>↩ bez instruktora (vrati u zahtev)</option>
-                  {instructorsList.map((i) => (
-                    <option key={i.id} value={i.id}>{i.ime} {i.prezime}</option>
-                  ))}
-                </select>
-                <select
-                  value={assignClassroomChoice}
-                  onChange={(e) => setAssignClassroomChoice(e.target.value)}
-                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800 bg-white"
-                >
-                  <option value="">ne menjaj učionicu</option>
-                  {classroomsList.map((c) => (
-                    <option key={c.id} value={c.id}>{c.naziv}</option>
-                  ))}
-                </select>
-                <select
-                  value={assignTermTypeChoice}
-                  onChange={(e) => setAssignTermTypeChoice(e.target.value)}
-                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800 bg-white"
-                >
-                  <option value="">ne menjaj vrstu časa</option>
-                  {termTypes.map((tt) => (
-                    <option key={tt.id} value={tt.id}>{tt.naziv}</option>
-                  ))}
-                </select>
-                <label htmlFor="dodeli-napomena" className="sr-only">
-                  Napomena
-                </label>
-                <input
-                  id="dodeli-napomena"
-                  type="text"
-                  value={assignNapomena}
-                  maxLength={500}
-                  onChange={(e) => setAssignNapomena(e.target.value)}
-                  placeholder="napomena (npr. nadoknada) – ne menjaj ako je prazno"
-                  className="min-w-[220px] flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800 sm:max-w-sm"
-                />
-                <label htmlFor="dodeli-napomena-zameni" className="flex items-center gap-1.5 text-stone-700">
-                  <input
-                    id="dodeli-napomena-zameni"
-                    type="checkbox"
-                    checked={assignNapomenaZameni}
-                    onChange={(e) => setAssignNapomenaZameni(e.target.checked)}
-                  />
-                  zameni postojeću napomenu (prazno = obriši)
-                </label>
-                {assignInstructorChoice && assignInstructorChoice !== BEZ_INSTRUKTORA && (
-                  <label htmlFor="dodeli-izuzetak" className="flex items-center gap-1.5 text-stone-700" title="Izabrani instruktor sme da ima još jedan čas u istom bloku (npr. nastavak časa od 55 min i nov čas u isto vreme). Termin dobija oznaku ⇄.">
-                    <input id="dodeli-izuzetak" type="checkbox" checked={assignIzuzetak} onChange={(e) => setAssignIzuzetak(e.target.checked)} />
-                    <span>
-                      <span className="font-medium">Izuzetak:</span> dupliranje predavača
-                    </span>
+        {/* Ostali modovi: polja u jednom redu, zamrznuto zajedno sa trakom. Izabrano se vidi na kalendaru, a broj na
+            „✓ Potvrdi …“ (objašnjenja su u Uputstvu). Na tabletu/telefonu red ima i svoje dugme za potvrdu,
+            jer gornji red tamo klizi bočno. Delete nema polja – na računaru red se ne prikazuje. */}
+        {(swapMode || copyMode || deleteMode || assignMode || blockMode || paidMode || cancelMode || moveMode) && (
+          <div
+            className={`mt-2 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-2 text-sm text-stone-700${
+              deleteMode ? ' lg:hidden' : ''
+            }`}
+          >
+            {swapMode && (
+              <>
+                <span className="text-stone-500">Menja:</span>
+                {(
+                  [
+                    ['termin', 'Termin'],
+                    ['instruktor', 'Instruktor'],
+                    ['ucionica', 'Učionica'],
+                    ['klijent', 'Klijent'],
+                  ] as const
+                ).map(([k, naziv]) => (
+                  <label key={k} className="flex items-center gap-1">
+                    <input type="checkbox" checked={swapFields[k]} onChange={(e) => setSwapFields((f) => ({ ...f, [k]: e.target.checked }))} />
+                    {naziv}
                   </label>
-                )}
-                <button
-                  type="button"
-                  onClick={() => runMutation(confirmAssign)}
-                  disabled={assignDisabled}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Potvrdi dodelu ({assignCount})
-                </button>
-                <span className="text-sm text-stone-400">
-                  {assignInstructorChoice === BEZ_INSTRUKTORA
-                    ? 'kliknite časove koje vraćate bez instruktora – svako dete postaje narandžasti zahtev (isti datum, vreme, vrsta i učionica) koji čeka da ga neko preuzme'
-                    : 'izaberite instruktora i/ili učionicu i/ili vrstu časa i/ili upišite napomenu (može bilo koja kombinacija, može i samo napomena), pa kliknite termine na kalendaru da ih označite. Napomena se u rasporedu ne ispisuje – termin dobije 💬, a tekst se vidi kad se mišem pređe preko njega.'}
-                </span>
-              </div>
-              {(assignSelection.size > 0 || assignZahteviSelection.size > 0) && (
-                <div className="flex flex-wrap gap-1.5">
-                  {[...assignSelection].map((id) => {
-                    const t = terms.find((x) => x.id === id);
-                    if (!t) return null;
-                    return (
-                      <span key={id} className="rounded-full bg-blue-50 border border-blue-300 px-2 py-0.5 text-xs text-blue-800">
-                        {swapTermLabel(t)}
-                      </span>
-                    );
-                  })}
-                  {[...assignZahteviSelection].map((id) => {
-                    const z = pendingZahtevi.find((x) => x.id === id);
-                    if (!z) return null;
-                    const d = new Date(z.date + 'T12:00:00');
-                    const time = TIME_SLOTS[z.slot_index] ?? `slot ${z.slot_index}`;
-                    return (
-                      <span key={id} className="rounded-full bg-stone-100 border border-stone-300 px-2 py-0.5 text-xs text-stone-700">
-                        {d.getDate()}.{d.getMonth() + 1}. {time} · {z.client_ime}{z.client_prezime ? ` ${z.client_prezime}` : ''} (zahtev)
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-          {swapMode && (
-            <div className="flex flex-col gap-2 text-sm">
-              <div className="flex items-center gap-3 flex-wrap text-stone-700">
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={swapFields.termin}
-                    onChange={(e) => setSwapFields((f) => ({ ...f, termin: e.target.checked }))}
-                  />
-                  Termin
-                </label>
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={swapFields.instruktor}
-                    onChange={(e) => setSwapFields((f) => ({ ...f, instruktor: e.target.checked }))}
-                  />
-                  Instruktor
-                </label>
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={swapFields.ucionica}
-                    onChange={(e) => setSwapFields((f) => ({ ...f, ucionica: e.target.checked }))}
-                  />
-                  Učionica
-                </label>
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={swapFields.klijent}
-                    onChange={(e) => setSwapFields((f) => ({ ...f, klijent: e.target.checked }))}
-                  />
-                  Klijent
-                </label>
-                <button
-                  type="button"
-                  onClick={() => runMutation(confirmSwap)}
-                  disabled={swapDisabled}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Potvrdi zamenu
-                </button>
-                <button
-                  type="button"
-                  onClick={resetSwapSelection}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium bg-stone-100 text-stone-600 hover:bg-stone-200"
-                >
-                  Otkaži izbor
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-stone-500">Prvi termin:</span>
-                  {swapFirst ? (
-                    <span className="rounded-lg bg-amber-50 border border-amber-300 px-2 py-1 text-stone-800">
-                      {swapFirst.label}{' '}
-                      <button type="button" onClick={() => setSwapFirst(null)} className="ml-1 text-amber-700 underline">
-                        Izmeni
-                      </button>
-                    </span>
-                  ) : (
-                    <span className="text-stone-400">kliknite termin na kalendaru</span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-stone-500">Drugi termin:</span>
-                  {swapSecond ? (
-                    <span className="rounded-lg bg-amber-50 border border-amber-300 px-2 py-1 text-stone-800">
-                      {swapSecond.label}{' '}
-                      <button type="button" onClick={() => setSwapSecond(null)} className="ml-1 text-amber-700 underline">
-                        Izmeni
-                      </button>
-                    </span>
-                  ) : (
-                    <span className="text-stone-400">kliknite termin na kalendaru</span>
-                  )}
-                </div>
-              </div>
-              <p className="text-xs text-stone-400">
-                Radi za sve na kalendaru: termine, grupe, testiranja i narandžaste časove bez instruktora (klik i na „Nastavak dužeg časa“
-                bira njegov čas). Klijent menja svu decu termina (i decu sa testiranja). Instruktor sa narandžastim časom: dete iz njega
-                dobija tog instruktora, a deca iz termina postaju narandžasti časovi.
-              </p>
-            </div>
-          )}
-          {copyMode && (
-            <div className="flex flex-col gap-2 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-stone-500">Kopiraj iz:</span>
-                {copySource ? (
+                ))}
+                <IzborCip tekst={swapFirst?.label} prazno="1. kliknite termin" onUkloni={() => setSwapFirst(null)} />
+                <span aria-hidden className="text-stone-400">⇄</span>
+                <IzborCip tekst={swapSecond?.label} prazno="2. kliknite termin" onUkloni={() => setSwapSecond(null)} />
+              </>
+            )}
+            {copyMode && (
+              <>
+                <IzborCip
+                  tekst={copySource?.label}
+                  prazno="1. kliknite termin koji kopirate"
+                  naslov={
+                    copyIzZahteva
+                      ? 'Kopija je opet čas bez instruktora za isto dete.'
+                      : copyIzTestiranja
+                      ? 'Kopija je novo testiranje (mora imati instruktora).'
+                      : undefined
+                  }
+                  onUkloni={() => {
+                    setCopySource(null);
+                    setCopyTargets(new Set());
+                  }}
+                />
+                {copySource && (
                   <>
-                    <span className="rounded-lg bg-amber-50 border border-amber-300 px-2 py-1 text-stone-800">
-                      {copySource.label}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCopySource(null);
-                        setCopyTargets(new Set());
-                      }}
-                      className="px-3 py-1.5 rounded-lg text-sm font-medium bg-stone-100 text-stone-600 hover:bg-stone-200"
-                    >
-                      Otkaži izbor
-                    </button>
-                  </>
-                ) : (
-                  <span className="text-stone-400">kliknite termin na kalendaru koji želite da kopirate</span>
-                )}
-              </div>
-              {copySource && (
-                <div className="flex flex-wrap items-end gap-3">
-                  <div className="flex items-center gap-3 flex-wrap text-stone-700">
+                    <span className="text-stone-500">Kopira:</span>
                     {!copyIzZahteva && (
-                      <label className="flex items-center gap-1.5">
+                      <label className="flex items-center gap-1">
                         <input
                           type="checkbox"
                           checked={copyFields.instruktor}
@@ -2643,7 +2314,7 @@ export default function AdminCalendarView({
                         Instruktor
                       </label>
                     )}
-                    <label className="flex items-center gap-1.5">
+                    <label className="flex items-center gap-1">
                       <input
                         type="checkbox"
                         checked={copyFields.ucionica}
@@ -2652,7 +2323,7 @@ export default function AdminCalendarView({
                       Učionica
                     </label>
                     {!copyIzZahteva && (
-                      <label className="flex items-center gap-1.5">
+                      <label className="flex items-center gap-1">
                         <input
                           type="checkbox"
                           checked={copyFields.klijent}
@@ -2661,39 +2332,209 @@ export default function AdminCalendarView({
                         {copyIzTestiranja ? 'Deca sa testiranja' : 'Klijent'}
                       </label>
                     )}
-                    {copyIzZahteva && <span className="text-xs text-stone-500">kopija je opet čas bez instruktora za isto dete</span>}
-                    {copyIzTestiranja && <span className="text-xs text-stone-500">kopija je novo testiranje (mora imati instruktora)</span>}
-                  </div>
-                  {((copyFields.klijent && !copyIzTestiranja) || copyIzZahteva) && (
-                    <div className="min-w-[200px]">
-                      <label className="block text-xs font-medium text-stone-700 mb-1">Vrsta časa</label>
+                    {((copyFields.klijent && !copyIzTestiranja) || copyIzZahteva) && (
                       <select
+                        aria-label="Vrsta časa kopije"
+                        title="Vrsta časa kopije"
                         value={copyTermTypeId}
                         onChange={(e) => setCopyTermTypeId(e.target.value)}
-                        className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800 bg-white"
+                        className={poljeTrake}
                       >
-                        <option value="">— (zadrži originalnu) —</option>
+                        <option value="">vrsta: kao original</option>
                         {termTypes.map((tt) => (
                           <option key={tt.id} value={tt.id}>{tt.naziv}</option>
                         ))}
                       </select>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => runMutation(confirmCopy)}
-                    disabled={copyDisabled}
-                    className="px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                    )}
+                    <span aria-hidden className="text-stone-400">→</span>
+                    <IzborCip
+                      tekst={
+                        copyTargets.size === 0
+                          ? null
+                          : `${copyTargets.size} ${copyTargets.size % 10 === 1 && copyTargets.size % 100 !== 11 ? 'mesto' : 'mesta'}`
+                      }
+                      prazno="2. kliknite prazna mesta"
+                      ton="zeleno"
+                    />
+                  </>
+                )}
+              </>
+            )}
+            {moveMode && (
+              <>
+                <IzborCip tekst={moveSource?.label} prazno="1. kliknite termin koji premeštate" />
+                <span aria-hidden className="text-stone-400">→</span>
+                <IzborCip
+                  tekst={moveTarget ? `${formatShortDate(moveTarget.date)} ${TIME_SLOTS[moveTarget.slot] ?? ''}` : null}
+                  prazno="2. kliknite novo mesto"
+                  ton="zeleno"
+                />
+              </>
+            )}
+            {cancelMode && (
+              <>
+                <input
+                  id="otkazi-razlog"
+                  type="text"
+                  aria-label="Razlog otkazivanja"
+                  value={cancelRazlog}
+                  maxLength={300}
+                  onChange={(e) => setCancelRazlog(e.target.value)}
+                  placeholder="Razlog otkazivanja (nije obavezno)"
+                  className="min-w-[10rem] flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800 sm:max-w-md"
+                />
+                <label
+                  htmlFor="otkazi-naplaceno"
+                  className="flex items-center gap-1.5 font-medium"
+                  title="Naplaćen otkazan čas se računa u plaćene časove deteta."
+                >
+                  <input id="otkazi-naplaceno" type="checkbox" checked={cancelNaplaceno} onChange={(e) => setCancelNaplaceno(e.target.checked)} />
+                  naplaćeno
+                </label>
+              </>
+            )}
+            {assignMode && (
+              <>
+                <select
+                  aria-label="Instruktor"
+                  title="Instruktor"
+                  value={assignInstructorChoice}
+                  onChange={(e) => setAssignInstructorChoice(e.target.value)}
+                  className={poljeTrake}
+                >
+                  <option value="">instruktor: ne menjaj</option>
+                  <option value={BEZ_INSTRUKTORA}>↩ bez instruktora (vrati u zahtev)</option>
+                  {instructorsList.map((i) => (
+                    <option key={i.id} value={i.id}>{i.ime} {i.prezime}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Učionica"
+                  title="Učionica"
+                  value={assignClassroomChoice}
+                  onChange={(e) => setAssignClassroomChoice(e.target.value)}
+                  className={poljeTrake}
+                >
+                  <option value="">učionica: ne menjaj</option>
+                  {classroomsList.map((c) => (
+                    <option key={c.id} value={c.id}>{c.naziv}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Vrsta časa"
+                  title="Vrsta časa"
+                  value={assignTermTypeChoice}
+                  onChange={(e) => setAssignTermTypeChoice(e.target.value)}
+                  className={poljeTrake}
+                >
+                  <option value="">vrsta: ne menjaj</option>
+                  {termTypes.map((tt) => (
+                    <option key={tt.id} value={tt.id}>{tt.naziv}</option>
+                  ))}
+                </select>
+                <input
+                  id="dodeli-napomena"
+                  type="text"
+                  aria-label="Napomena"
+                  value={assignNapomena}
+                  maxLength={500}
+                  onChange={(e) => setAssignNapomena(e.target.value)}
+                  placeholder="Napomena (prazno = ne menja)"
+                  className="min-w-[10rem] flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800 sm:max-w-xs"
+                />
+                <label
+                  htmlFor="dodeli-napomena-zameni"
+                  className="flex items-center gap-1.5"
+                  title="Postojeća napomena se zamenjuje (prazno polje je briše). Bez ovoga nova se dopisuje ispod postojeće."
+                >
+                  <input
+                    id="dodeli-napomena-zameni"
+                    type="checkbox"
+                    checked={assignNapomenaZameni}
+                    onChange={(e) => setAssignNapomenaZameni(e.target.checked)}
+                  />
+                  zameni napomenu
+                </label>
+                {assignInstructorChoice && assignInstructorChoice !== BEZ_INSTRUKTORA && (
+                  <label
+                    htmlFor="dodeli-izuzetak"
+                    className="flex items-center gap-1.5"
+                    title="Izabrani instruktor sme da ima još jedan čas u istom bloku (npr. nastavak časa od 55 min i nov čas u isto vreme). Termin dobija oznaku ⇄."
                   >
-                    Potvrdi kopiranje ({copyTargets.size})
-                  </button>
-                  <span className="text-stone-400 text-xs">kliknite jedan ili više praznih/slobodnih slotova da ih izaberete kao mete</span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+                    <input id="dodeli-izuzetak" type="checkbox" checked={assignIzuzetak} onChange={(e) => setAssignIzuzetak(e.target.checked)} />
+                    dupliranje predavača ⇄
+                  </label>
+                )}
+              </>
+            )}
+            {blockMode && (
+              <>
+                <select
+                  aria-label="Za koga se blokira"
+                  title="Za koga se blokira"
+                  value={blockInstructorId}
+                  onChange={(e) => setBlockInstructorId(e.target.value)}
+                  className={poljeTrake}
+                >
+                  <option value="">Svi instruktori (ceo termin)</option>
+                  {instructorsList.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      Samo {i.ime} {i.prezime}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  aria-label="Zašto se blokira"
+                  value={blockNapomena}
+                  onChange={(e) => setBlockNapomena(e.target.value)}
+                  placeholder="Zašto se blokira (npr. praznik)"
+                  className="min-w-[10rem] flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800 sm:max-w-md"
+                />
+                {blockConflicts.length > 0 && (
+                  <details className="rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-red-800">
+                    <summary className="cursor-pointer text-xs font-semibold">
+                      ⚠ Već zakazano u {blockConflicts.length} – treba premestiti
+                    </summary>
+                    <ul className="mt-1 max-h-40 list-inside list-disc space-y-0.5 overflow-y-auto text-xs">
+                      {blockConflicts.map((c) => (
+                        <li key={c.key}>{c.label}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </>
+            )}
+            {paidMode && (
+              <>
+                {!paketiMigracija && (
+                  <span className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900">
+                    Prvo pokrenite migraciju 049_placeni_paketi.sql
+                  </span>
+                )}
+                <label
+                  className="flex items-center gap-1.5 font-medium"
+                  title="Klik na dete: plaćen je samo taj čas. Bez ovoga: taj čas i sledećih 5 časova deteta."
+                >
+                  <input type="checkbox" checked={paidSamoJedan} onChange={(e) => setPaidSamoJedan(e.target.checked)} />
+                  samo ovaj čas (umesto 6)
+                </label>
+                {view === 'mesec' && <span className="text-amber-800">Za izbor pređite na nedelju ili dan.</span>}
+              </>
+            )}
+            {activeConfirm && (
+              <button
+                type="button"
+                onClick={runActiveConfirm}
+                disabled={activeConfirm.disabled}
+                className={`ml-auto shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-40 lg:hidden ${activeConfirm.color}`}
+              >
+                ✓ {activeConfirm.label}
+              </button>
+            )}
+          </div>
+        )}
+      </StickyBar>
       {body}
     </SwapContext.Provider>
   );
