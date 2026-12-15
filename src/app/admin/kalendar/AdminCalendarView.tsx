@@ -36,6 +36,7 @@ import {
 } from '@/app/admin/actions';
 import { moveZahtevAsAdmin, copyZahtevToSlotsAsAdmin, swapSaZahtevomAsAdmin } from './zahtevi-actions';
 import KlijentIzborKompaktno from '@/components/KlijentIzborKompaktno';
+import { PodsetnikKontekst } from './PodsetnikPrekidac';
 import StickyBar from '@/components/StickyBar';
 import KalendarVeza from '@/components/KalendarVeza';
 import Oblacic, { OblacicDugme, OblacicRed } from '@/components/Oblacic';
@@ -688,7 +689,7 @@ export default function AdminCalendarView({
   trenutnaNedelja: string;
   /** Zum kalendara (kolačić, po uređaju) – manji = više termina na ekranu. */
   zum?: number;
-  /** Da li je spisak datuma sa časovima bez instruktora rasklopljen (kolačić, po uređaju). */
+  /** Kvačica u zaglavlju: da li se prikazuje traka sa datumima časova bez instruktora (kolačić, po uređaju). */
   podsetnikOtvoren?: boolean;
 }) {
   const router = useRouter();
@@ -709,7 +710,7 @@ export default function AdminCalendarView({
   };
   const [draggedTermId, setDraggedTermId] = useState<string | null>(null);
 
-  // Traka „bez instruktora“: podrazumevano skupljena u jedan red; rasklopljena/skupljena se pamti po uređaju.
+  // Traka „bez instruktora“: uključuje se kvačicom u zaglavlju (PodsetnikPrekidac); pamti se po uređaju.
   const [podsetnikOtvoren, setPodsetnikOtvoren] = useState(podsetnikOtvorenProp);
   const promeniPodsetnik = () => {
     const n = !podsetnikOtvoren;
@@ -1922,7 +1923,10 @@ export default function AdminCalendarView({
         getTermById: (id: string) => terminPoId.get(id),
       }}
     >
-      {headerContent}
+      {/* Kvačica „Prikaži časove bez instruktora“ je u zaglavlju (server) – stanje joj se daje kontekstom. */}
+      <PodsetnikKontekst.Provider value={{ prikazan: podsetnikOtvoren, broj: podsetnikDatumi.length, promeni: promeniPodsetnik }}>
+        {headerContent}
+      </PodsetnikKontekst.Provider>
       <CalendarProgress active={navigating || mutationPending} />
       {uredjujeOtkazan && (
         <UrediOtkazanCas
@@ -1946,24 +1950,10 @@ export default function AdminCalendarView({
           }}
         />
       )}
-      {podsetnikDatumi.length > 0 && (
-        <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
-          <button
-            type="button"
-            aria-expanded={podsetnikOtvoren}
-            onClick={promeniPodsetnik}
-            className="flex w-full items-center gap-2 text-left"
-          >
-            <span className="font-semibold">
-              ⚠ Časovi bez instruktora/učionice: {podsetnikDatumi.length}{' '}
-              {podsetnikDatumi.length % 10 === 1 && podsetnikDatumi.length % 100 !== 11 ? 'datum' : 'datuma'}
-            </span>
-            <span className="ml-auto shrink-0 rounded-md bg-amber-200 px-2 py-0.5 text-xs font-semibold hover:bg-amber-300">
-              {podsetnikOtvoren ? 'Sakrij ▴' : 'Prikaži datume ▾'}
-            </span>
-          </button>
-          {podsetnikOtvoren && (
-          <span className="flex flex-wrap gap-2.5 pb-1 pt-2.5">
+      {podsetnikOtvoren && podsetnikDatumi.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span className="font-semibold">⚠ Časovi bez instruktora/učionice:</span>
+          <span className="flex flex-wrap gap-2.5 pt-1">
             {podsetnikDatumi.map((d) => (
               <span key={d} className="relative inline-flex">
                 <button
@@ -1985,7 +1975,6 @@ export default function AdminCalendarView({
               </span>
             ))}
           </span>
-          )}
         </div>
       )}
       {/* Zamrznuta (sticky) je ISKLJUČIVO ova traka: dugmići modova, period sa Prethodna/Sledeća,

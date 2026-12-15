@@ -165,9 +165,10 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             </li>
             <li><Ui>+ Dodaj još termin u ovom slotu</Ui> ispod postojećih = još jedan paralelan termin u istom vremenu (drugi instruktor/učionica).</li>
             <li>
-              Žuta traka na vrhu „Časovi bez instruktora/učionice: N datuma“ je skupljena u jedan red – <Ui>Prikaži datume ▾</Ui> je
-              rasklapa (<Ui>Sakrij ▴</Ui> skuplja; pamti se za taj uređaj). Klik na datum vodi pravo do tog časa. <Ui>✕</Ui> u ćošku datuma
-              (uz potvrdu) uklanja samo podsetnik za taj dan – časovi ostaju na kalendaru; nov čas bez instruktora tog dana ga vraća.
+              Kvačica <Ui>Prikaži časove bez instruktora (N)</Ui> pored naslova „Kalendar (svi instruktori)“ uključuje žutu traku sa
+              datumima tih časova (broj N se vidi i kad je isključena; pamti se za taj uređaj). Klik na datum vodi pravo do tog časa.{' '}
+              <Ui>✕</Ui> u ćošku datuma (uz potvrdu) uklanja samo podsetnik za taj dan – časovi ostaju na kalendaru; nov čas bez
+              instruktora tog dana ga vraća.
             </li>
             <li><Ui>🖨 Print / PDF</Ui> = raspored spreman za štampu ili čuvanje kao PDF.</li>
             <li>Kalendar se sam osvežava kad bilo ko nešto promeni (drugi admin, predavač, nova uplata) – ne treba F5.</li>

@@ -13,6 +13,7 @@ import { getTermTypes, getTermCategories, type PlaceniPaket } from '@/app/admin/
 import { mapBlokada, mapNedeljna, nedeljneUDatume, type BlokiranTermin } from '@/lib/blokade';
 import { NAREDNIH_NEDELJA_COOKIE, PODSETNIK_COOKIE, parseNarednihNedelja } from '@/lib/kalendar-nedelje';
 import { ZUM_COOKIE, parseZum } from '@/lib/kalendar-zum';
+import PodsetnikPrekidac from './PodsetnikPrekidac';
 import { merenje } from '@/lib/merenje';
 import { readCalendarRpc } from '@/lib/calendar-rpc';
 import { sviRedovi } from '@/lib/svi-redovi';
@@ -356,7 +357,10 @@ export default async function AdminKalendarPage({
   const headerContent = (
     <>
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <h1 className="text-xl font-semibold text-stone-800">Kalendar (svi instruktori)</h1>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-xl font-semibold text-stone-800">Kalendar (svi instruktori)</h1>
+          <PodsetnikPrekidac />
+        </div>
         <div className="flex items-center gap-2 flex-wrap">
           <AdminCalendarFilters
             instructors={activeInstructors.map((i) => ({ id: i.id, ime: i.ime ?? '', prezime: i.prezime ?? '' }))}
