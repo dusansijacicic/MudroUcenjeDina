@@ -120,7 +120,8 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
               <Ui>+ Unesi uplatu</Ui> (samo evidencija).
             </li>
             <li>
-              Ko nije platio: posle potrošenih 6 časova kalendar pokazuje crveno <Crveno>! nije plaćeno</Crveno>; na stranici{' '}
+              Ko nije platio: posle potrošenih 6 časova kalendar u gornjem desnom uglu deteta pokazuje <Crveno>crveni trougao sa „!“</Crveno>{' '}
+              (plaćen čas ima zeleni ✓); na stranici{' '}
               <Ui>Klijenti</Ui> crveno „nije plaćeno N“.
             </li>
             <li>Bekap se pravi sam svake noći (čuva se 90 dana) – vidi <Ui>Podešavanja</Ui> → <Ui>Automatski dnevni bekap</Ui>.</li>
@@ -191,12 +192,14 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
               koliko je dece u isto vreme.
             </li>
             <li>
-              <M n="E" /> Desno od imena <strong>x/6 · još N</strong> (samo ako je za dete označeno plaćanje): ovo je x-ti od 6 plaćenih
-              časova tog deteta (sve vrste zajedno); posle njega ostaje još N. <span className="font-bold text-amber-700">6/6 · poslednji</span> = poslednji plaćeni
-              čas – vreme za naplatu. Dete bez oznake nema natpis.
+              <M n="E" /> U gornjem desnom uglu deteta <strong className="text-emerald-700">zeleni ✓</strong> = plaćeno, a pored imena{' '}
+              <strong>x/6</strong> (samo ako je za dete označeno plaćanje): ovo je x-ti od 6 plaćenih časova tog deteta (sve vrste
+              zajedno). <span className="font-bold text-amber-700">6/6</span> narandžasto = poslednji plaćeni čas – vreme za naplatu.
+              Pređite mišem preko deteta za ceo opis. Dete bez oznake nema znak.
             </li>
             <li>
-              <M n="F" /> Crveni red sa <Crveno>! nije plaćeno</Crveno> i crveni okvir termina = paket je potrošen, a ovaj čas nije plaćen. Na
+              <M n="F" /> <Crveno>Crveni trougao sa „!“</Crveno> u uglu deteta = paket je potrošen, a ovaj čas nije plaćen (red i okvir
+              termina ostaju normalnih boja). Na
               prvom takvom času deteta je zeleno dugme <strong>💰 +6</strong>: klik (uz potvrdu) označava narednih 6 časova kao plaćene od tog
               časa – bez uključivanja moda Označi plaćeno.
             </li>
@@ -396,9 +399,8 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             <li>Kliknite <Ui>✓ Potvrdi plaćeno (N)</Ui>.</li>
             <li>
               Od tog časa, taj i sledećih 5 časova tog deteta su plaćeni, <strong>bez obzira na vrstu</strong> (matematika, reedukacija,
-              čitanje… broje se zajedno, redom po datumu): na kalendaru piše „1/6 · još 5“,
-              „2/6 · još 4“ … „6/6 · poslednji“ (za jedan čas: „1/1 · poslednji“). Sledeći časovi su crveni <Crveno>! nije plaćeno</Crveno>
-              dok se opet ne označi.
+              čitanje… broje se zajedno, redom po datumu): na kalendaru imaju zeleni ✓ i „1/6“, „2/6“ … „6/6“ (za jedan čas: „1/1“).
+              Sledeći časovi imaju <Crveno>crveni trougao sa „!“</Crveno> dok se opet ne označi.
             </li>
             <li>
               Uklanjanje: u istom modu dete sa „💰 od ovde“ (ili „💰 plaćen ovaj čas“) → klik (crveni okvir) → <Ui>✓ Potvrdi plaćeno</Ui>. Ili na profilu deteta →
@@ -500,7 +502,7 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             <li>
               <Ui>Pregled termina</Ui>: na vrhu pregled plaćanja – plaćeno u oznakama, održano plaćeno / nije plaćeno, zakazano plaćeno /
               nije plaćeno (sve vrste zajedno). Ispod levo zakazani (isprekidano = još bez instruktora), desno održani – sa vrstom časa,
-              instruktorom i cenom časa. Kao na kalendaru: crveno = nije plaćeno, „x. čas od y plaćenih“, 💰 = odatle je označeno plaćeno,
+              instruktorom i cenom časa. Crveno = nije plaćeno, „x. čas od y plaćenih“, 💰 = odatle je označeno plaćeno,
               indigo = otkazan a naplaćen. Klik na termin ga otvara. Na otkazanom času <Ui>✎ Naplata i komentar</Ui> menja da li je
               naplaćen i razlog / komentar.
             </li>

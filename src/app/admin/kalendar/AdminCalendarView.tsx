@@ -43,6 +43,7 @@ import Oblacic, { OblacicDugme, OblacicRed } from '@/components/Oblacic';
 import BrzoPlacenoDugme from './BrzoPlacenoDugme';
 import UrediOtkazanCas from '@/components/UrediOtkazanCas';
 import ZumKalendara from '@/components/ZumKalendara';
+import PlacenoZnak from '@/components/PlacenoZnak';
 import useStickyThead from '@/components/useStickyThead';
 import { NAREDNIH_NEDELJA_COOKIE, NAREDNIH_NEDELJA_DEFAULT, NAREDNIH_NEDELJA_MAX, PODSETNIK_COOKIE, nazivNedelje } from '@/lib/kalendar-nedelje';
 
@@ -2556,27 +2557,32 @@ function childRowStyle(index: number) {
   return { backgroundColor: c.bg, borderLeft: `4px solid ${c.bar}` };
 }
 
-/** Red deteta čiji čas nije plaćen (x > y) – jače crvena od roze reda, uz "!" oznaku. */
-const UNPAID_ROW_STYLE = { backgroundColor: '#fecaca', borderLeft: '4px solid #dc2626' };
-
 function isUnpaid(redni: [number, number] | null | undefined): boolean {
   return !!redni && redni[0] > redni[1];
 }
 
-/** "x/y · još N" uz ime deteta (N = koliko plaćenih ostaje posle ovog časa): crveno sa "!" kad čas
- * nije plaćen, narandžasto "poslednji" za poslednji plaćeni. ml-auto: kad nema mesta pored imena,
- * prelama se u sledeći red umesto da sabije ime. */
-function RedniBroj({ redni }: { redni: [number, number] }) {
+/** Plaćanje deteta na kalendaru (bez crvenih okvira i natpisa): u gornjem desnom uglu reda zeleni ✓ =
+ * plaćeno, crveni trougao sa „!“ = nije plaćeno (paket potrošen). Uz plaćen čas i kratko „x/y“
+ * (narandžasto = poslednji plaćeni); ceo opis je u oblačiću. Red deteta mora biti `relative` sa malo mesta
+ * desno (PADDING_ZA_ZNAK). uUglu=false: znak u redu teksta (otkazan čas – u njegovom uglu su ✎ ✕). */
+function RedniBroj({ redni, uUglu = true }: { redni: [number, number]; uUglu?: boolean }) {
   const [x, y] = redni;
-  if (x > y) {
-    return <span className="ml-auto shrink-0 rounded bg-red-600 px-1 text-[11px] font-bold text-white">! nije plaćeno</span>;
-  }
   return (
-    <span className={`ml-auto shrink-0 whitespace-nowrap text-[11px] tabular-nums ${x === y ? 'font-bold text-amber-700' : 'font-medium text-stone-500'}`}>
-      {x}/{y} · {x === y ? 'poslednji' : `još ${y - x}`}
-    </span>
+    <>
+      {x <= y && (
+        <span
+          className={`ml-auto shrink-0 whitespace-nowrap text-[11px] tabular-nums ${x === y ? 'font-bold text-amber-700' : 'font-medium text-emerald-700'}`}
+        >
+          {x}/{y}
+        </span>
+      )}
+      <PlacenoZnak neplacen={x > y} uUglu={uUglu} naslov={x > y ? 'Nije plaćeno' : `Plaćeno – ${x}. od ${y}`} />
+    </>
   );
 }
+
+/** Mesto desno u redu deteta za znak plaćanja u uglu. */
+const PADDING_ZA_ZNAK = { paddingRight: 22 };
 
 /** Prvi neplaćeni čas deteta – odmah posle potrošenog paketa (npr. 7/6): tu ide brzo „💰 +6“. */
 function prviNeplacen(redni: [number, number] | null | undefined): boolean {
@@ -2640,8 +2646,6 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
     return { backgroundColor: c.bg, borderLeft: `4px solid ${c.bar}` };
   };
 
-  const anyUnpaid = !isTesting && predavanja.some((p) => isUnpaid(p.redni));
-
   // Napomena termina se ne ispisuje u rasporedu – vidi se u oblačiću (prelaz mišem preko termina).
   const napomena = term.napomena && term.napomena !== AUTO_SPILLOVER_NAPOMENA ? term.napomena : null;
 
@@ -2665,7 +2669,7 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
       }
     >
     <div
-      className={`rounded-lg border bg-white overflow-hidden text-sm ${anyUnpaid ? 'border-red-500 ring-1 ring-red-500' : 'border-stone-200'}`}
+      className="rounded-lg border border-stone-200 bg-white overflow-hidden text-sm"
     >
       <div className="flex items-baseline justify-between gap-1 px-2 py-0.5 text-[11px] leading-tight">
         <span className="font-semibold truncate" style={{ color: instructorColor }}>
@@ -2731,7 +2735,7 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
                       }
                     >
                     <div
-                      style={rowStyle(i)}
+                      style={pc.placeno ? { ...rowStyle(i), ...PADDING_ZA_ZNAK } : rowStyle(i)}
                       role={klik ? 'button' : undefined}
                       onClick={
                         klik
@@ -2744,7 +2748,7 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
                             }
                           : undefined
                       }
-                      className={`px-2 py-1 text-[12px] leading-snug text-stone-900${klik ? ' cursor-pointer hover:brightness-95' : ''}${
+                      className={`relative px-2 py-1 text-[12px] leading-snug text-stone-900${klik ? ' cursor-pointer hover:brightness-95' : ''}${
                         otkazuje ? ' ring-2 ring-inset ring-stone-700' : ''
                       }${placenoStanje === 'dodaj' ? ' ring-2 ring-inset ring-emerald-600' : placenoStanje === 'ukloni' ? ' ring-2 ring-inset ring-red-600' : ''}`}
                     >
@@ -2756,9 +2760,8 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
                         <span className="block text-[11px] font-bold text-emerald-700">✓ testiranje plaćeno</span>
                       ) : placenoStanje === 'ukloni' ? (
                         <span className="block text-[11px] font-bold text-red-700">✕ skini plaćeno</span>
-                      ) : pc.placeno ? (
-                        <span className="block text-[11px] font-semibold text-emerald-700">💰 plaćeno</span>
                       ) : null}
+                      {pc.placeno && <PlacenoZnak neplacen={false} naslov="Testiranje plaćeno" />}
                     </div>
                     </Oblacic>
                   ),
@@ -2804,7 +2807,7 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
                     sadrzaj={detaljiDeteta}
                   >
                   <div
-                    style={isUnpaid(p.redni) ? UNPAID_ROW_STYLE : rowStyle(i)}
+                    style={p.redni ? { ...rowStyle(i), ...PADDING_ZA_ZNAK } : rowStyle(i)}
                     role={klik || swap.cancelMode ? 'button' : undefined}
                     onClick={
                       swap.cancelMode
@@ -2821,7 +2824,7 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
                           }
                         : undefined
                     }
-                    className={`flex flex-wrap items-baseline gap-x-1 px-2 py-1 text-[13px] sm:text-sm leading-snug font-semibold text-stone-900 antialiased${
+                    className={`relative flex flex-wrap items-baseline gap-x-1 px-2 py-1 text-[13px] sm:text-sm leading-snug font-semibold text-stone-900 antialiased${
                       klik || swap.cancelMode ? ' cursor-pointer hover:brightness-95' : ''
                     }${paidState === 'dodaj' ? ' ring-2 ring-inset ring-emerald-600' : paidState === 'ukloni' ? ' ring-2 ring-inset ring-red-600' : ''}${
                       otkazuje ? ' ring-2 ring-inset ring-stone-700' : ''
@@ -3069,7 +3072,7 @@ function AdminCellContent({
               {ot.placeno ? (
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
                   <span className="min-w-0 break-words text-[13px] font-semibold text-indigo-950">{otkIme}</span>
-                  {ot.redni && <RedniBroj redni={ot.redni} />}
+                  {ot.redni && <RedniBroj redni={ot.redni} uUglu={false} />}
                 </span>
               ) : (
                 <span className="line-through block">{otkIme}</span>
@@ -3243,8 +3246,6 @@ function AdminCellContent({
                 ? ' border-emerald-600 ring-2 ring-offset-1 ring-emerald-500'
                 : zahtevAssignSelected
                 ? ' border-blue-600 ring-2 ring-offset-1 ring-blue-500'
-                : zahtevUnpaid
-                ? ' border-red-500'
                 : ' border-amber-400'
             }`}
           >
@@ -3268,8 +3269,8 @@ function AdminCellContent({
               </span>
             </div>
             <div
-              style={zahtevUnpaid ? UNPAID_ROW_STYLE : childRowStyle(zahtevRedOd + zi)}
-              className="flex flex-wrap items-baseline gap-x-1 px-2 py-1 text-[13px] font-semibold leading-snug text-stone-900 antialiased sm:text-sm"
+              style={z.redni ? { ...childRowStyle(zahtevRedOd + zi), ...PADDING_ZA_ZNAK } : childRowStyle(zahtevRedOd + zi)}
+              className="relative flex flex-wrap items-baseline gap-x-1 px-2 py-1 text-[13px] font-semibold leading-snug text-stone-900 antialiased sm:text-sm"
             >
               <span className={`min-w-0 break-words${zahtevOtkazuje ? ' line-through' : ''}`}>
                 {z.client_ime}{z.client_prezime ? ` ${z.client_prezime}` : ''}
@@ -4140,17 +4141,11 @@ function AdminMonthView({
                     href={e.href}
                     title={e.title}
                     className={`block truncate rounded px-1 py-0.5 text-[11px] leading-tight text-stone-800 hover:brightness-95 ${
-                      e.zahtev
-                        ? e.unpaid
-                          ? 'border border-dashed border-red-500 bg-red-100 text-red-900'
-                          : 'border border-dashed border-amber-400 bg-amber-50'
-                        : e.unpaid
-                          ? 'bg-red-100 text-red-900'
-                          : 'bg-stone-50'
+                      e.zahtev ? 'border border-dashed border-amber-400 bg-amber-50' : 'bg-stone-50'
                     }`}
-                    style={e.zahtev ? undefined : { borderLeft: `3px solid ${e.unpaid ? '#dc2626' : e.color}` }}
+                    style={e.zahtev ? undefined : { borderLeft: `3px solid ${e.color}` }}
                   >
-                    {e.unpaid && <span className="mr-0.5 font-bold text-red-700">!</span>}
+                    {e.unpaid && <PlacenoZnak neplacen uUglu={false} className="mr-0.5 inline-flex align-[-3px]" />}
                     <span className="font-semibold tabular-nums">{TIME_SLOTS[e.slot]}</span> {e.text}
                   </Link>
                 ))}

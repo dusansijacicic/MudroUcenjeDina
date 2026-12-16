@@ -1,3 +1,5 @@
+import PlacenoZnak from '@/components/PlacenoZnak';
+
 /**
  * Šeme ekrana za uputstvo: uprošćeni crteži stranica (isti natpisi, dugmad i boje kao u aplikaciji),
  * sa numerisanim markerima koji odgovaraju koracima u tekstu. Nisu prave snimke ekrana – ne zavise od
@@ -71,7 +73,8 @@ const RED = {
   zuta: { backgroundColor: '#fef3c7', borderLeft: '3px solid #f59e0b' },
   plava: { backgroundColor: '#dbeafe', borderLeft: '3px solid #3b82f6' },
   zelena: { backgroundColor: '#dcfce7', borderLeft: '3px solid #22c55e' },
-  neplaceno: { backgroundColor: '#fecaca', borderLeft: '3px solid #dc2626' },
+  /** Neplaćen red izgleda kao i ostali – razlika je samo crveni trougao u uglu. */
+  neplaceno: { backgroundColor: '#fce7f3', borderLeft: '3px solid #ec4899' },
 };
 
 /** Uprošćena kartica termina sa kalendara. */
@@ -90,9 +93,8 @@ function Kartica({
   deca: { ime: string; red: keyof typeof RED; xy: string }[];
   oznaka?: React.ReactNode;
 }) {
-  const crveno = deca.some((d) => d.red === 'neplaceno');
   return (
-    <div className={`overflow-hidden rounded-md border bg-white ${crveno ? 'border-red-500 ring-1 ring-red-500' : 'border-stone-200'}`}>
+    <div className="overflow-hidden rounded-md border border-stone-200 bg-white">
       <div className="flex items-baseline justify-between gap-1 px-1.5 py-0.5 text-[10px]">
         <span className="font-semibold" style={{ color: boja }}>
           {oznaka}
@@ -104,13 +106,22 @@ function Kartica({
         </span>
       </div>
       {deca.map((d) => (
-        <div key={d.ime} style={RED[d.red]} className="flex flex-wrap items-baseline gap-x-1 px-1.5 py-0.5 font-semibold">
+        <div
+          key={d.ime}
+          style={{ ...RED[d.red], paddingRight: 22 }}
+          className="relative flex flex-wrap items-baseline gap-x-1 px-1.5 py-0.5 font-semibold"
+        >
           <span>{d.ime}</span>
-          {d.red === 'neplaceno' ? (
-            <span className="ml-auto rounded bg-red-600 px-1 text-[10px] font-bold text-white">{d.xy}</span>
-          ) : (
-            <span className={`ml-auto text-[10px] ${d.xy.includes('poslednji') ? 'font-bold text-amber-700' : 'font-medium text-stone-500'}`}>{d.xy}</span>
+          {d.red !== 'neplaceno' && d.xy && (
+            <span
+              className={`ml-auto text-[10px] tabular-nums ${
+                d.xy.split('/')[0] === d.xy.split('/')[1] ? 'font-bold text-amber-700' : 'font-medium text-emerald-700'
+              }`}
+            >
+              {d.xy}
+            </span>
           )}
+          {d.xy && <PlacenoZnak neplacen={d.red === 'neplaceno'} />}
         </div>
       ))}
     </div>
@@ -247,13 +258,13 @@ export function SemaKartica() {
           ucionica="U2"
           oznaka={null}
           deca={[
-            { ime: 'Marko Jović', red: 'zuta', xy: '3/6 · još 3' },
-            { ime: 'Ana Petrović', red: 'plava', xy: '6/6 · poslednji' },
-            { ime: 'Luka Ilić', red: 'neplaceno', xy: '! nije plaćeno' },
+            { ime: 'Marko Jović', red: 'zuta', xy: '3/6' },
+            { ime: 'Ana Petrović', red: 'plava', xy: '6/6' },
+            { ime: 'Luka Ilić', red: 'neplaceno', xy: '7/6' },
           ]}
         />
         <div className="flex flex-wrap items-center gap-1 text-stone-600">
-          <M n="D" /> svako dete u svom redu (žuta, plava…) <M n="E" /> x/6 · još N (ako je označeno plaćeno) <M n="F" /> crveni red = nije plaćeno
+          <M n="D" /> svako dete u svom redu (žuta, plava…) <M n="E" /> zeleni ✓ i x/6 = plaćeno <M n="F" /> crveni trougao sa „!“ = nije plaćeno
         </div>
         <div className="flex items-center gap-1">
           <M n="G" />
