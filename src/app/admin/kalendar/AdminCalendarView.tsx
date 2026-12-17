@@ -43,6 +43,7 @@ import KalendarVeza from '@/components/KalendarVeza';
 import Oblacic, { OblacicDugme, OblacicRed } from '@/components/Oblacic';
 import BrzoPlacenoDugme from './BrzoPlacenoDugme';
 import UrediOtkazanCas from '@/components/UrediOtkazanCas';
+import CasBezInstruktoraProzor from './CasBezInstruktoraProzor';
 import ZumKalendara from '@/components/ZumKalendara';
 import PlacenoZnak from '@/components/PlacenoZnak';
 import useStickyThead from '@/components/useStickyThead';
@@ -147,6 +148,8 @@ type SwapContextValue = {
   onDeleteOtkazani: (id: string) => void;
   /** Klik na otkazan čas (bez aktivnog moda): prozor za naknadnu naplatu i razlog/komentar. */
   onUrediOtkazan: (ot: OtkazaniTerminCalendar) => void;
+  /** Klik na čas bez instruktora kad nijedan mod nije uključen – prozorčić sa detaljima i dugmadima. */
+  onOtvoriZahtev: (z: PendingZahtevCalendar) => void;
   copyMode: boolean;
   copySourceId: string | null;
   onSelectCopySource: (term: AdminTerm) => void;
@@ -220,6 +223,7 @@ const SwapContext = createContext<SwapContextValue>({
   onSelectTerm: () => {},
   onDeleteOtkazani: () => {},
   onUrediOtkazan: () => {},
+  onOtvoriZahtev: () => {},
   copyMode: false,
   copySourceId: null,
   onSelectCopySource: () => {},
@@ -769,6 +773,7 @@ export default function AdminCalendarView({
   }, [otkazaniTerminiProp]);
   // Otkazan čas otvoren za naknadnu izmenu (naplaćen + razlog/komentar); verzija = za osvežavanje posle čuvanja.
   const [uredjujeOtkazan, setUredjujeOtkazan] = useState<{ ot: OtkazaniTerminCalendar; verzija: number } | null>(null);
+  const [otvorenZahtev, setOtvorenZahtev] = useState<PendingZahtevCalendar | null>(null);
 
   const [pendingZahtevi, setPendingZahtevi] = useState(pendingZahteviProp);
   useEffect(() => {
@@ -1910,6 +1915,7 @@ export default function AdminCalendarView({
         onSelectTerm,
         onDeleteOtkazani: (id) => runMutation(() => handleDeleteOtkazani(id)),
         onUrediOtkazan: (ot) => setUredjujeOtkazan({ ot, verzija: verzijaPodataka.current }),
+        onOtvoriZahtev: (z) => setOtvorenZahtev(z),
         copyMode,
         copySourceId: copySource?.vrsta === 'termin' ? copySource.id : null,
         onSelectCopySource,
@@ -1972,6 +1978,41 @@ export default function AdminCalendarView({
         {headerContent}
       </PodsetnikKontekst.Provider>
       <CalendarProgress active={navigating || mutationPending} />
+      {otvorenZahtev && (
+        <CasBezInstruktoraProzor
+          cas={{
+            id: otvorenZahtev.id,
+            clientId: otvorenZahtev.client_id ?? null,
+            ime: `${otvorenZahtev.client_ime}${otvorenZahtev.client_prezime ? ` ${otvorenZahtev.client_prezime}` : ''}`,
+            kada: `${formatShortDate(otvorenZahtev.date)} ${TIME_SLOTS[otvorenZahtev.slot_index] ?? ''}`,
+            vrsta: otvorenZahtev.term_type_naziv ?? null,
+            ucionica: otvorenZahtev.classroom_naziv ?? null,
+            napomena: otvorenZahtev.napomena ?? null,
+            placanje: redniTitle(otvorenZahtev.redni) ?? null,
+          }}
+          instruktori={instructorsList}
+          onClose={() => setOtvorenZahtev(null)}
+          onDodeli={async (instructorId, izuzetak) => {
+            const verzija = verzijaPodataka.current;
+            const { failed } = await assignInstructorToZahteviAsAdmin(instructorId, [otvorenZahtev.id], izuzetak);
+            if (failed.length > 0) return failed[0].error;
+            const instr = instructorsList.find((i) => i.id === instructorId);
+            toast.success(`Dodeljen instruktor${instr ? ` ${instr.ime} ${instr.prezime}` : ''}.`);
+            osveziAkoNijeStiglo(verzija);
+            return null;
+          }}
+          onObrisi={async () => {
+            const verzija = verzijaPodataka.current;
+            const id = otvorenZahtev.id;
+            const { failed } = await deleteTermsAsAdmin([], [], [id]);
+            if (failed.length > 0) return 'Čas nije obrisan. Pokušajte ponovo.';
+            setPendingZahtevi((list) => list.filter((z) => z.id !== id));
+            toast.success('Čas bez instruktora je obrisan.');
+            osveziAkoNijeStiglo(verzija);
+            return null;
+          }}
+        />
+      )}
       {uredjujeOtkazan && (
         <UrediOtkazanCas
           otkazan={{
@@ -3177,6 +3218,8 @@ function AdminCellContent({
   const zahtevAssignClickable = swap.assignMode;
   const zahtevClickable =
     zahtevAssignClickable || swap.deleteMode || swap.paidMode || swap.cancelMode || swap.swapMode || swap.copyMode || swap.moveMode;
+  // Nijedan mod: klik otvara prozorčić časa bez instruktora (Dodeli instruktora, Profil deteta, Obriši).
+  const zahtevOtvara = !zahtevClickable && !swap.bulkMode && !swap.blockMode;
   // Prevlači se mišem kao termin (kad nije uključen mod u kome klik nešto bira; u Blokiraj može).
   const zahtevDraggable = !(
     swap.swapMode ||
@@ -3214,6 +3257,10 @@ function AdminCellContent({
         });
       }
     } else if (zahtevAssignClickable) swap.onToggleAssignZahtevSelect(z.id);
+    else if (zahtevOtvara) {
+      e.stopPropagation();
+      swap.onOtvoriZahtev(z);
+    }
   };
   const zahtevNekakoIzabran = (id: string) =>
     (swap.swapMode && swap.isZahtevSwapSelected(id)) ||
@@ -3250,13 +3297,17 @@ function AdminCellContent({
                 {z.napomena && <OblacicRed>{z.napomena}</OblacicRed>}
                 {z.redni && <OblacicRed naslov={z.napomena ? 'Plaćeni časovi' : undefined}>{redniTitle(z.redni)}</OblacicRed>}
                 <OblacicRed naslov="Čeka predavača">
-                  {zahtevDraggable ? 'Prevucite mišem u drugo vreme da ga premestite, ili dodelite instruktora (Dodeli).' : 'Dodelite instruktora modom Dodeli.'}
+                  {zahtevOtvara
+                    ? 'Klik: detalji i dugmad – Dodeli instruktora, Profil deteta, Obriši. Može i da se prevuče mišem u drugo vreme.'
+                    : zahtevDraggable
+                    ? 'Prevucite mišem u drugo vreme da ga premestite, ili dodelite instruktora (Dodeli).'
+                    : 'Dodelite instruktora modom Dodeli.'}
                 </OblacicRed>
               </>
             }
           >
           <div
-            role={zahtevClickable ? 'button' : undefined}
+            role={zahtevClickable || zahtevOtvara ? 'button' : undefined}
             draggable={zahtevDraggable}
             onDragStart={zahtevDraggable ? () => setDraggedTermId(`z:${z.id}`) : undefined}
             onDragEnd={zahtevDraggable ? () => setDraggedTermId(null) : undefined}
@@ -3265,7 +3316,7 @@ function AdminCellContent({
             // Izgleda kao običan termin (zaglavlje: instruktor · vrsta · učionica, pa red deteta) – samo
             // umesto instruktora piše „bez instruktora“ i okvir je isprekidan.
             className={`overflow-hidden rounded-lg border-2 border-dashed bg-white text-sm${
-              zahtevClickable ? ' cursor-pointer' : zahtevDraggable ? ' cursor-grab' : ''
+              zahtevClickable || zahtevOtvara ? ' cursor-pointer' : zahtevDraggable ? ' cursor-grab' : ''
             }${
               zahtevIzabran
                 ? ' border-amber-600 ring-2 ring-offset-1 ring-amber-500'
@@ -3347,10 +3398,10 @@ function AdminCellContent({
           }
         >
         <div
-          role={zahtevClickable ? 'button' : undefined}
+          role={zahtevClickable || zahtevOtvara ? 'button' : undefined}
           onClick={(e) => klikNaZahtev(n.zahtev, e)}
           className={`rounded-lg border-2 border-dashed border-amber-300 bg-stone-50 p-2 text-xs text-stone-500${
-            zahtevClickable ? ' cursor-pointer' : ''
+            zahtevClickable || zahtevOtvara ? ' cursor-pointer' : ''
           }${zahtevNekakoIzabran(n.zahtevId) ? ' ring-2 ring-offset-1 ring-amber-500' : ''}`}
         >
           <span className="font-medium">↳ Nastavak dužeg časa</span>

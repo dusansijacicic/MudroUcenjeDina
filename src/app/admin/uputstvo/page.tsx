@@ -207,7 +207,9 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             </li>
             <li>
               <M n="G" /> Kartica sa isprekidanim narandžastim okvirom i „bez instruktora“ u zaglavlju = čas zakazan bez instruktora (izgleda
-              i radi kao svaki drugi čas, samo mu fale polja); čeka da ga neki predavač preuzme. Ako je
+              i radi kao svaki drugi čas, samo mu fale polja); čeka da ga neki predavač preuzme. <strong>Klik na nju</strong> (kad nijedan
+              mod nije uključen) otvara prozorčić sa detaljima i dugmadima <Ui>Dodeli</Ui> (instruktor), <Ui>Profil deteta</Ui> i{' '}
+              <Ui>Obriši čas</Ui>. Ako je
               vrsta duža od 45 min (npr. 55 min), u sledećem vremenu stoji <strong>↳ Nastavak dužeg časa</strong> – to vreme je
               zauzeto i pre nego što čas dobije instruktora: to dete tada ne može dobiti drugi čas, njegova učionica se ne može dati drugom,
               a instruktor koji ga preuzme mora biti slobodan i u tom sledećem vremenu.
