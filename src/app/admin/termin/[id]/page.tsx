@@ -1,3 +1,4 @@
+import type { Redni } from '@/lib/redni';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthedUser, getIsAdmin } from '@/lib/auth';
 import { redirect, notFound } from 'next/navigation';
@@ -81,7 +82,7 @@ export default async function AdminTerminDetailPage({
   let predavanja: (Predavanje & { client?: { id: string; ime: string; prezime: string } | null })[] = [];
   let maxCasova = 0;
   // [x, y] po predavanju: x-ti čas deteta te vrste od y plaćenih (migracija 047; bez nje – ništa).
-  let redniPoPredavanju: Record<string, [number, number]> = {};
+  let redniPoPredavanju: Record<string, Redni> = {};
   if (!isTesting) {
     const [predRes, max, redniRes] = await Promise.all([
       adminSupabase.from('predavanja').select('*, client:clients(id, ime, prezime)').eq('term_id', termId).order('created_at'),
@@ -90,7 +91,7 @@ export default async function AdminTerminDetailPage({
     ]);
     predavanja = (predRes.data ?? []) as typeof predavanja;
     maxCasova = max;
-    redniPoPredavanju = (redniRes.data ?? {}) as Record<string, [number, number]>;
+    redniPoPredavanju = (redniRes.data ?? {}) as Record<string, Redni>;
   }
 
   const currentCount = isTesting ? potentialClients.length : predavanja.length;
@@ -253,7 +254,7 @@ function AdminPredavanjeRow({
 }: {
   predavanje: Predavanje & { client?: { id: string; ime: string; prezime: string } | null };
   termId: string;
-  redni: [number, number] | null;
+  redni: Redni | null;
 }) {
   const clientName = predavanje.client
     ? `${predavanje.client.ime} ${predavanje.client.prezime}`

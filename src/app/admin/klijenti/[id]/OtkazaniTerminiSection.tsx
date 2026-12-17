@@ -1,5 +1,6 @@
 'use client';
 
+import type { Redni } from '@/lib/redni';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { updateOtkazaniTerminPlaceno, deleteOtkazaniTermin, postaviRazlogOtkazivanjaAsAdmin } from '@/app/admin/actions';
@@ -18,7 +19,7 @@ export default function OtkazaniTerminiSection({
   otkazani: OtkazaniTerminRow[];
   clientId: string;
   /** [x, y] po id-u – naplaćen otkazan čas je x-ti od y plaćenih. */
-  redni?: Record<string, [number, number]>;
+  redni?: Record<string, Redni>;
 }) {
   const [items, setItems] = useState(otkazani);
   const [loadingId, setLoadingId] = useState<string | null>(null);

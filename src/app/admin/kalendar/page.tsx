@@ -1,3 +1,4 @@
+import type { Redni } from '@/lib/redni';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthedUser, getIsAdmin } from '@/lib/auth';
 import { redirect } from 'next/navigation';
@@ -222,7 +223,7 @@ export default async function AdminKalendarPage({
     paketi,
     paketiMigracija,
   } = podaci;
-  const redniPoPredavanju = (redniRaw ?? {}) as Record<string, [number, number]>;
+  const redniPoPredavanju = (redniRaw ?? {}) as Record<string, Redni>;
   const imeInstruktora = new Map((instructorsList ?? []).map((i) => [i.id, `${i.ime ?? ''} ${i.prezime ?? ''}`.trim()]));
   const blockedSlots: BlokiranTermin[] = [
     ...(blockedRaw ?? []).map(mapBlokada),

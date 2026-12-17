@@ -146,7 +146,18 @@ export default function Oblacic({
 
   return (
     <OblacicKontekst.Provider value={{ id, prikazi: prikaziDodirom }}>
-    <div ref={ref} className={className} onMouseEnter={otvori} onMouseLeave={zatvori}>
+    <div
+      ref={ref}
+      className={className}
+      // Samo pravi miš (ne tap koji „glumi“ miš – ni na tabletu koji tvrdi da ima miš): oblačić bi se inače
+      // pojavio baš pri tapu na dete / termin, umesto da tap otvori termin.
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') otvori();
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') zatvori();
+      }}
+    >
       {children}
       {poz &&
         naVrhu &&

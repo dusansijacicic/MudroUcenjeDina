@@ -3800,15 +3800,30 @@ export type PlaceniPaket = {
   created_at?: string | null;
 };
 
+/** Zanemarene (duple) oznake „plaćeno“ ovih klijenata (migracija 063); pre migracije null – bez provere. */
+async function zanemareneOznake(admin: ReturnType<typeof createAdminClient>, klijenti: string[]): Promise<Set<string> | null> {
+  if (klijenti.length === 0) return new Set();
+  const { data, error } = await admin.rpc('zanemarene_oznake_placanja', { p_klijenti: klijenti });
+  if (error) return null;
+  return new Set(((data ?? []) as { z_id: string }[]).map((r) => r.z_id));
+}
+
 /**
- * Mod „Označi plaćeno“ na kalendaru: dodaje pakete (od izabranog časa deteta te vrste plaćeno je 6 časova,
- * ili samo taj jedan čas – brojCasova 1) i uklanja izabrane postojeće. Jedini izvor „plaćeno / nije
- * plaćeno“ posle migracije 049.
+ * Mod „Označi plaćeno“ na kalendaru: dodaje pakete (od izabranog časa deteta plaćeno je 6 časova, ili samo
+ * taj jedan čas – brojCasova 1) i uklanja izabrane postojeće. Jedini izvor „plaćeno / nije plaćeno“.
+ * Nova oznaka može samo od časa koji NIJE već plaćen (tek od prvog časa posle 6. plaćenog): oznaka na već
+ * plaćenom času (npr. dvostruki klik), ili ona zbog koje bi neka postojeća pala na plaćen čas, se ne
+ * upisuje – vraća se u `odbijeno` (migracija 063).
  */
 export async function postaviPlacenePakete(
   dodaj: { clientId: string; termTypeId: string | null; date: string; slotIndex: number; brojCasova?: number }[],
   ukloniIds: string[]
-): Promise<{ error?: string; dodato?: number; uklonjeno?: number }> {
+): Promise<{
+  error?: string;
+  dodato?: number;
+  uklonjeno?: number;
+  odbijeno?: { clientId: string; date: string; slotIndex: number }[];
+}> {
   const { admin, error: authErr, actor } = await requireAdmin();
   if (authErr || !admin) return { error: authErr ?? 'Samo admin.' };
   if (dodaj.some((d) => !jeIsoDatum(d.date) || !Number.isInteger(d.slotIndex) || d.slotIndex < 0 || d.slotIndex >= TIME_SLOTS.length)) {
@@ -3831,7 +3846,10 @@ export async function postaviPlacenePakete(
   }
 
   let dodato = 0;
+  const odbijeno: { clientId: string; date: string; slotIndex: number }[] = [];
   if (dodaj.length > 0) {
+    const klijenti = [...new Set(dodaj.map((d) => d.clientId))];
+    const zanemarenePre = await zanemareneOznake(admin, klijenti);
     const redovi = dodaj.map((d) => ({
       client_id: d.clientId,
       term_type_id: d.termTypeId,
@@ -3843,9 +3861,28 @@ export async function postaviPlacenePakete(
     const { data, error } = await admin
       .from('placeni_paketi')
       .upsert(redovi, { onConflict: 'client_id,term_type_id,od_datum,od_slot', ignoreDuplicates: true })
-      .select('id');
+      .select('id, client_id, od_datum, od_slot');
     if (error) return { error: nedostajeTabela(error.message) };
-    dodato = data?.length ?? 0;
+    const upisano = (data ?? []) as { id: string; client_id: string; od_datum: string; od_slot: number }[];
+    dodato = upisano.length;
+
+    // Provera duplih: dete kod kog je posle upisa neka oznaka zanemarena (a pre nije bila) – njegove nove
+    // oznake se brišu, kao da nisu ni dodate.
+    const zanemarenePosle = zanemarenePre && upisano.length > 0 ? await zanemareneOznake(admin, klijenti) : null;
+    if (zanemarenePre && zanemarenePosle) {
+      const noveZanemarene = [...zanemarenePosle].filter((id) => !zanemarenePre.has(id));
+      if (noveZanemarene.length > 0) {
+        const { data: kojih } = await admin.from('placeni_paketi').select('client_id').in('id', noveZanemarene);
+        const pogodjeni = new Set(((kojih ?? []) as { client_id: string }[]).map((r) => r.client_id));
+        const zaBrisanje = upisano.filter((u) => pogodjeni.has(u.client_id));
+        if (zaBrisanje.length > 0) {
+          const { error: delErr } = await admin.from('placeni_paketi').delete().in('id', zaBrisanje.map((u) => u.id));
+          if (delErr) return { error: delErr.message };
+          dodato -= zaBrisanje.length;
+          for (const u of zaBrisanje) odbijeno.push({ clientId: u.client_id, date: String(u.od_datum).slice(0, 10), slotIndex: u.od_slot });
+        }
+      }
+    }
   }
 
   revalidatePath('/admin/kalendar');
@@ -3858,5 +3895,5 @@ export async function postaviPlacenePakete(
       metadata: { dodaj, ukloniIds },
     });
   }
-  return { dodato, uklonjeno };
+  return { dodato, uklonjeno, ...(odbijeno.length > 0 ? { odbijeno } : {}) };
 }

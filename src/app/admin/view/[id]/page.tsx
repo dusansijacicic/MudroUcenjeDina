@@ -1,3 +1,4 @@
+import type { Redni } from '@/lib/redni';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthedUser, getIsAdmin } from '@/lib/auth';
@@ -46,7 +47,7 @@ export default async function AdminViewPage({ params }: { params: Promise<{ id: 
   type Ime = { ime?: string | null; prezime?: string | null };
   type Naziv = { naziv?: string | null };
   const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
-  const redni = (redniRaw ?? {}) as Record<string, [number, number]>;
+  const redni = (redniRaw ?? {}) as Record<string, Redni>;
   const sledeci = (sledeciRaw ?? []).map((t) => ({
     id: t.id as string,
     date: String(t.date).slice(0, 10),

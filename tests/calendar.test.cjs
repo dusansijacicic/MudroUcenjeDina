@@ -35,12 +35,13 @@ function database(respond) {
       const chain = {
         select(fields, options) { q.fields = fields; q.options = options; return chain; },
         insert(values) { q.operation = 'insert'; q.values = values; return chain; },
+        upsert(values, options) { q.operation = 'upsert'; q.values = values; q.upsertOptions = options; return chain; },
         delete() { q.operation = 'delete'; return chain; },
         update(values) { q.operation = 'update'; q.values = values; return chain; },
         or(filter) { q.orFilter = filter; return chain; },
         eq(key, value) { q.filters.push([key, value]); return chain; },
         gte() { return chain; }, lte() { return chain; }, order() { return chain; },
-        in() { return chain; },
+        in(key, values) { q.inFilter = [key, values]; return chain; },
         range(from, to) { q.range = [from, to]; return chain; },
         limit(n) { q.limit = n; return chain; },
         single() { return chain; }, maybeSingle() { return chain; },
@@ -486,6 +487,41 @@ test('hard-delete cleanup removes only payment starts at the selected child and 
   assert.equal(db.queries[0].operation, 'delete');
   assert.equal(db.queries[0].table, 'placeni_paketi');
   assert.equal(db.queries[0].orFilter, 'and(client_id.eq.11111111-1111-4111-8111-111111111111,od_datum.eq.2027-03-01,od_slot.eq.4)');
+});
+
+test('a second "paid from here" mark on an already paid class is not saved and is reported', async () => {
+  const mark = { id: 'new-mark', client_id: 'child-1', od_datum: '2026-12-10', od_slot: 2 };
+  let checks = 0;
+  const db = database((q) => {
+    if (q.table === 'rpc' && q.name === 'zanemarene_oznake_placanja') {
+      checks += 1;
+      // Before saving nothing is ignored; after saving the new mark falls on a class that was already paid.
+      return { data: checks === 1 ? [] : [{ z_id: 'new-mark' }], error: null };
+    }
+    if (q.table === 'placeni_paketi' && q.operation === 'upsert') return { data: [mark], error: null };
+    if (q.table === 'placeni_paketi' && q.operation === 'select') return { data: [{ client_id: 'child-1' }], error: null };
+    return { data: null, error: null };
+  });
+  const res = await actionsFor('admin', db).postaviPlacenePakete(
+    [{ clientId: 'child-1', termTypeId: null, date: '2026-12-10', slotIndex: 2 }],
+    []
+  );
+  assert.deepEqual(res, { dodato: 0, uklonjeno: 0, odbijeno: [{ clientId: 'child-1', date: '2026-12-10', slotIndex: 2 }] });
+  const brisanje = db.queries.find((q) => q.table === 'placeni_paketi' && q.operation === 'delete');
+  assert.deepEqual(brisanje.inFilter, ['id', ['new-mark']]);
+
+  // Before migration 063 (no check function) the mark is saved as before.
+  const stara = database((q) => {
+    if (q.table === 'rpc') return { data: null, error: { message: 'Could not find the function' } };
+    if (q.operation === 'upsert') return { data: [mark], error: null };
+    return { data: null, error: null };
+  });
+  const resStara = await actionsFor('admin', stara).postaviPlacenePakete(
+    [{ clientId: 'child-1', termTypeId: null, date: '2026-12-10', slotIndex: 2 }],
+    []
+  );
+  assert.deepEqual(resStara, { dodato: 1, uklonjeno: 0 });
+  assert.equal(stara.queries.some((q) => q.operation === 'delete'), false);
 });
 
 test('missing calendar RPC is retried after a minute even with continuous requests', async (t) => {

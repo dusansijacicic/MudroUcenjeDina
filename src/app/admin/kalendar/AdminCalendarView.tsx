@@ -1,5 +1,6 @@
 'use client';
 
+import { DUPLA_OZNAKA_TEKST, imaDupluOznaku, porukaOdbijenoPlaceno, type Redni } from '@/lib/redni';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useKalendarRealtime } from '@/lib/use-kalendar-realtime';
@@ -62,7 +63,7 @@ export type OtkazaniTerminCalendar = {
   /** Zašto je čas otkazan (migracija 059). */
   razlog?: string | null;
   /** [x, y] – naplaćen otkazan čas se računa u plaćene časove deteta (059); null ako se ne broji. */
-  redni?: [number, number] | null;
+  redni?: Redni | null;
 };
 
 /** Zahtev (zahtevi_za_cas) na čekanju, bez instruktora – prikazan na kalendaru samo informativno
@@ -78,7 +79,7 @@ export type PendingZahtevCalendar = {
   client_id?: string | null;
   term_type_id?: string | null;
   /** [x, y] – i čas zakazan bez instruktora ima svoj redni broj od plaćenih (migracija 047). */
-  redni?: [number, number] | null;
+  redni?: Redni | null;
   /** Napomena (migracija 060) – na kalendaru samo u oblačiću. */
   napomena?: string | null;
 };
@@ -120,7 +121,7 @@ export type AdminTerm = {
     client?: { id: string; ime: string; prezime: string } | null;
     term_type?: { naziv: string } | { naziv: string }[] | null;
     /** [x, y] – x-ti čas deteta te vrste od y plaćenih (migracija 047); null ako nije poznato. */
-    redni?: [number, number] | null;
+    redni?: Redni | null;
   }>;
   potential_clients?: PotentialClientCalendar[];
   /** Napomena termina – koristi se i za prepoznavanje automatski kreiranog "dvočas" bloka. */
@@ -1501,6 +1502,16 @@ export default function AdminCalendarView({
       toast.error(greska);
       return;
     }
+    // Oznake na već plaćenom času (pre 7. časa paketa) server ne upisuje – koja deca, da se vidi.
+    const odbijeno = 'odbijeno' in res ? res.odbijeno ?? [] : [];
+    if (odbijeno.length > 0) {
+      const imena = odbijeno.map(
+        (o) => izabrano.find((p) => p.clientId === o.clientId && p.date === o.date && p.slot === o.slotIndex)?.label ?? ''
+      );
+      toast.error(`${porukaOdbijenoPlaceno(odbijeno.length)}${imena.some(Boolean) ? ` (${imena.filter(Boolean).join(', ')})` : ''}`, {
+        duration: 8000,
+      });
+    }
     const testOznaceno = testiranja.filter((p) => !p.ukloni).length;
     const testSkinuto = testiranja.filter((p) => p.ukloni).length;
     const otkOznaceno = otkazani.filter((p) => !p.ukloni).length;
@@ -1509,18 +1520,18 @@ export default function AdminCalendarView({
       const naplacen = new Map(otkazani.map((p) => [p.key.slice(2), !p.ukloni]));
       setOtkazaniTermini((list) => list.map((ot) => (naplacen.has(ot.id) ? { ...ot, placeno: naplacen.get(ot.id) as boolean } : ot)));
     }
-    toast.success(
-      [
-        res.dodato ? `Plaćeno označeno za ${res.dodato} dete/časa (${paidSamoJedan ? 'samo taj čas' : 'po 6 časova'}).` : '',
-        res.uklonjeno ? `Uklonjeno oznaka: ${res.uklonjeno}.` : '',
-        testOznaceno ? `Plaćeno testiranje: ${testOznaceno}.` : '',
-        testSkinuto ? `Skinuto plaćeno sa testiranja: ${testSkinuto}.` : '',
-        otkOznaceno ? `Naplaćeno otkazanih: ${otkOznaceno}.` : '',
-        otkSkinuto ? `Skinuto naplaćeno sa otkazanih: ${otkSkinuto}.` : '',
-      ]
-        .filter(Boolean)
-        .join(' ') || 'Ništa novo – te oznake već postoje.'
-    );
+    const uradjeno = [
+      res.dodato ? `Plaćeno označeno za ${res.dodato} dete/časa (${paidSamoJedan ? 'samo taj čas' : 'po 6 časova'}).` : '',
+      res.uklonjeno ? `Uklonjeno oznaka: ${res.uklonjeno}.` : '',
+      testOznaceno ? `Plaćeno testiranje: ${testOznaceno}.` : '',
+      testSkinuto ? `Skinuto plaćeno sa testiranja: ${testSkinuto}.` : '',
+      otkOznaceno ? `Naplaćeno otkazanih: ${otkOznaceno}.` : '',
+      otkSkinuto ? `Skinuto naplaćeno sa otkazanih: ${otkSkinuto}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    // Samo odbijene oznake – poruka o njima je već prikazana.
+    if (uradjeno || odbijeno.length === 0) toast.success(uradjeno || 'Ništa novo – te oznake već postoje.');
     setPaidSelection(new Map());
     setPaidMode(false);
     setPaidSamoJedan(false);
@@ -2557,23 +2568,29 @@ function childRowStyle(index: number) {
   return { backgroundColor: c.bg, borderLeft: `4px solid ${c.bar}` };
 }
 
-function isUnpaid(redni: [number, number] | null | undefined): boolean {
+function isUnpaid(redni: Redni | null | undefined): boolean {
   return !!redni && redni[0] > redni[1];
 }
 
 /** Plaćanje deteta na kalendaru (bez crvenih okvira i natpisa): u gornjem desnom uglu reda zeleni ✓ =
- * plaćeno, crveni trougao sa „!“ = nije plaćeno (paket potrošen). Uz plaćen čas i kratko „x/y“
- * (narandžasto = poslednji plaćeni); ceo opis je u oblačiću. Red deteta mora biti `relative` sa malo mesta
+ * plaćeno, crveni trougao sa „!“ = nije plaćeno (paket potrošen). Uz plaćen čas i kratko „x/y“ – uvek
+ * u paketu od 6 (narandžasto = poslednji plaćeni), i „⚠ 2×“ kad je na času zanemarena dupla oznaka; ceo opis
+ * je u oblačiću. Red deteta mora biti `relative` sa malo mesta
  * desno (PADDING_ZA_ZNAK). uUglu=false: znak u redu teksta (otkazan čas – u njegovom uglu su ✎ ✕). */
-function RedniBroj({ redni, uUglu = true }: { redni: [number, number]; uUglu?: boolean }) {
+function RedniBroj({ redni, uUglu = true }: { redni: Redni; uUglu?: boolean }) {
   const [x, y] = redni;
+  const dupla = imaDupluOznaku(redni);
   return (
     <>
-      {x <= y && (
-        <span
-          className={`ml-auto shrink-0 whitespace-nowrap text-[11px] tabular-nums ${x === y ? 'font-bold text-amber-700' : 'font-medium text-emerald-700'}`}
-        >
-          {x}/{y}
+      {(x <= y || dupla) && (
+        <span className="ml-auto inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap text-[11px] tabular-nums">
+          {/* Dupla oznaka „plaćeno“ na ovom času – zanemarena; opis u oblačiću. */}
+          {dupla && (
+            <span className="rounded bg-amber-400 px-1 font-bold text-amber-950" title="Dupla oznaka „plaćeno“ – zanemarena">
+              ⚠ 2×
+            </span>
+          )}
+          {x <= y && <span className={x === y ? 'font-bold text-amber-700' : 'font-medium text-emerald-700'}>{x}/{y}</span>}
         </span>
       )}
       <PlacenoZnak neplacen={x > y} uUglu={uUglu} naslov={x > y ? 'Nije plaćeno' : `Plaćeno – ${x}. od ${y}`} />
@@ -2585,17 +2602,20 @@ function RedniBroj({ redni, uUglu = true }: { redni: [number, number]; uUglu?: b
 const PADDING_ZA_ZNAK = { paddingRight: 22 };
 
 /** Prvi neplaćeni čas deteta – odmah posle potrošenog paketa (npr. 7/6): tu ide brzo „💰 +6“. */
-function prviNeplacen(redni: [number, number] | null | undefined): boolean {
+function prviNeplacen(redni: Redni | null | undefined): boolean {
   return !!redni && redni[0] === redni[1] + 1;
 }
 
-function redniTitle(redni: [number, number] | null | undefined): string | undefined {
+function redniTitle(redni: Redni | null | undefined): string | undefined {
   if (!redni) return undefined;
   const [x, y] = redni;
-  if (x > y) return `Nije plaćeno – paket od ${y} časova je potrošen (ovo je ${x}. čas od poslednje oznake „plaćeno“).`;
-  return x === y
-    ? `${x}. čas od ${y} plaćenih – poslednji plaćeni.`
-    : `${x}. čas od ${y} plaćenih – posle njega ostaje još ${y - x} plaćenih.`;
+  const tekst =
+    x > y
+      ? `Nije plaćeno – paket od ${y} časova je potrošen (ovo je ${x}. čas od poslednje oznake „plaćeno“).`
+      : x === y
+      ? `${x}. čas od ${y} plaćenih – poslednji plaćeni.`
+      : `${x}. čas od ${y} plaćenih – posle njega ostaje još ${y - x} plaćenih.`;
+  return imaDupluOznaku(redni) ? `${tekst}\n\n⚠ ${DUPLA_OZNAKA_TEKST}` : tekst;
 }
 
 function isTestingTerm(term: AdminTerm): boolean {
@@ -2787,10 +2807,17 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
                 // Oblačić deteta (umesto crnog sistemskog teksta): u modu Označi plaćeno – šta klik radi;
                 // inače koji je ovo plaćeni čas, ili da nije plaćen.
                 const neplacen = isUnpaid(p.redni);
+                // Već plaćen čas (a nije početak paketa): nova oznaka „plaćeno“ tu ne može – tek od prvog
+                // časa posle 6. plaćenog (server je i tako ne bi upisao, migracija 063).
+                const vecPlacen = klik && !paketId && !!p.redni && p.redni[0] <= p.redni[1];
                 const tVrsta = Array.isArray(p.term_type) ? p.term_type[0]?.naziv : p.term_type?.naziv;
                 const detaljiDeteta = klik ? (
                   <OblacicRed>
-                    {swap.paidSamoJedan ? 'Klik: plaćen je samo ovaj čas.' : 'Klik: plaćeno od ovog časa – ovaj i sledećih 5 časova deteta.'}
+                    {vecPlacen
+                      ? `Ovaj čas je već plaćen (${p.redni?.[0]}/${p.redni?.[1]}) – ovde se ne može označiti ponovo. Novih 6 tek od prvog časa posle 6. plaćenog.`
+                      : swap.paidSamoJedan
+                      ? 'Klik: plaćen je samo ovaj čas.'
+                      : 'Klik: plaćeno od ovog časa – ovaj i sledećih 5 časova deteta.'}
                   </OblacicRed>
                 ) : p.redni ? (
                   <>
@@ -2820,6 +2847,10 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
                         ? (e) => {
                             e.preventDefault();
                             e.stopPropagation();
+                            if (vecPlacen) {
+                              toast.error(porukaOdbijenoPlaceno(1));
+                              return;
+                            }
                             swap.onTogglePaid(paidPick);
                           }
                         : undefined
@@ -3832,7 +3863,10 @@ function GridHoverHighlight({ containerRef }: { containerRef: React.RefObject<HT
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const onOver = (e: MouseEvent) => {
+    // Samo pravi miš: na tabletu/telefonu tap „glumi“ prelazak mišem – isticanje reda i kolone bi tada
+    // menjalo izgled baš pri tapu, pa bi tap ponekad samo istakao termin umesto da ga otvori.
+    const onOver = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
       const td = (e.target as HTMLElement).closest<HTMLElement>('td[data-date]');
       if (!td) return;
       const date = td.dataset.date ?? '';
@@ -3840,10 +3874,10 @@ function GridHoverHighlight({ containerRef }: { containerRef: React.RefObject<HT
       setHover((h) => (h && h.date === date && h.slot === slot ? h : { date, slot }));
     };
     const onLeave = () => setHover(null);
-    el.addEventListener('mouseover', onOver);
+    el.addEventListener('pointerover', onOver);
     el.addEventListener('mouseleave', onLeave);
     return () => {
-      el.removeEventListener('mouseover', onOver);
+      el.removeEventListener('pointerover', onOver);
       el.removeEventListener('mouseleave', onLeave);
     };
   }, [containerRef]);

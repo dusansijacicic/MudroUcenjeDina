@@ -1,3 +1,4 @@
+import type { Redni } from '@/lib/redni';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthedUser, getIsAdmin } from '@/lib/auth';
 import { redirect, notFound } from 'next/navigation';
@@ -13,6 +14,17 @@ import PlaceniPaketiSection, { type PaketKlijentaRow } from './PlaceniPaketiSect
 import OznaciPlacenoDugme from './OznaciPlacenoDugme';
 import UrediOtkazanDugme from './UrediOtkazanDugme';
 import PlacenoStanje from '@/components/PlacenoStanje';
+
+/** Upozorenje: dete ima duple oznake „plaćeno“ koje se ne broje (pale su na već plaćen čas). */
+function UpozorenjeDuple({ broj }: { broj: number }) {
+  return (
+    <div role="alert" className="mb-3 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <strong>⚠ {broj === 1 ? 'Dupla oznaka „plaćeno“' : `${broj} duple oznake „plaćeno“`}</strong> – {broj === 1 ? 'pala je' : 'pale su'} na čas koji je
+      već bio plaćen, pa se ne broj{broj === 1 ? 'i' : 'e'} (ne produžava{broj === 1 ? '' : 'ju'} plaćanje). Novih 6 može tek od prvog časa posle 6.
+      plaćenog. Uklonite {broj === 1 ? 'je' : 'ih'} u delu <strong>Plaćeno od (oznake)</strong> (označen{broj === 1 ? 'a' : 'e'} sa ⚠).
+    </div>
+  );
+}
 
 function getMonday(iso: string): string {
   const d = new Date(iso + 'T12:00:00');
@@ -36,7 +48,7 @@ export default async function AdminKlijentEditPage({
   await markPastPredavanjaAsOdrzano(clientId);
 
   const adminSupabase = createAdminClient();
-  const [{ data: client, error }, stanjePoVrstama, { data: predavanjaRaw }, { data: zahteviRaw }, termTypes, otkazani, programStatuses, programs, programiSelections, { data: uplateRaw }, { data: aktivniInstruktori }, { data: paketiRaw }, { data: redniRaw }, { data: oznakeRaw }] = await Promise.all([
+  const [{ data: client, error }, stanjePoVrstama, { data: predavanjaRaw }, { data: zahteviRaw }, termTypes, otkazani, programStatuses, programs, programiSelections, { data: uplateRaw }, { data: aktivniInstruktori }, { data: paketiRaw }, { data: redniRaw }, { data: oznakeRaw }, { data: zanemareneRaw }] = await Promise.all([
     adminSupabase.from('clients').select('*, popust_percent, napomena, accessible_term_type_ids').eq('id', clientId).single(),
     getStanjePoVrstamaZaKlijenta(clientId),
     adminSupabase
@@ -71,16 +83,19 @@ export default async function AdminKlijentEditPage({
     adminSupabase.rpc('redni_broj_casova_klijenta', { p_client: clientId }),
     // Vrsta kojoj oznaka stvarno pripada (050) – oznaka na času bez vrste ide uz najbliži čas sa vrstom.
     adminSupabase.rpc('oznake_placanja', { p_klijenti: [clientId] }),
+    // Duple oznake „plaćeno“ (pale na već plaćen čas) – zanemarene, sa upozorenjem (063). Pre migracije prazno.
+    adminSupabase.rpc('zanemarene_oznake_placanja', { p_klijenti: [clientId] }),
   ]);
 
   if (error || !client) notFound();
 
   const stanjePoVrstamaPrikaz = stanjePoVrstama;
-  const redni = (redniRaw ?? {}) as Record<string, [number, number]>;
+  const redni = (redniRaw ?? {}) as Record<string, Redni>;
 
   const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
   const vrstaOznake = new Map(((oznakeRaw ?? []) as { o_id: string; o_tip: string | null }[]).map((o) => [o.o_id, o.o_tip]));
   const nazivVrste = new Map(termTypes.map((t) => [t.id, t.naziv ?? '']));
+  const zanemarene = new Set(((zanemareneRaw ?? []) as { z_id: string }[]).map((z) => z.z_id));
   const paketi: PaketKlijentaRow[] = (paketiRaw ?? []).map((p) => ({
     id: p.id,
     vrsta: one(p.term_type as { naziv?: string } | { naziv?: string }[] | null)?.naziv ?? null,
@@ -89,7 +104,9 @@ export default async function AdminKlijentEditPage({
     odSlot: p.od_slot,
     brojCasova: p.broj_casova,
     createdAt: p.created_at ?? null,
+    zanemarena: zanemarene.has(p.id),
   }));
+  const duplePaketi = paketi.filter((p) => p.zanemarena);
 
   const uplate: UplataKlijentaRow[] = (uplateRaw ?? []).map((u) => {
     const instr = one(u.instructor as { ime?: string; prezime?: string } | { ime?: string; prezime?: string }[] | null);
@@ -200,7 +217,7 @@ export default async function AdminKlijentEditPage({
     else if (placen) placanje.buduciPokriveni++;
     else placanje.buduciNepokriveni++;
   }
-  const placenoUOznakama = paketi.reduce((n, pk) => n + (pk.brojCasova ?? 0), 0);
+  const placenoUOznakama = paketi.reduce((n, pk) => n + (pk.zanemarena ? 0 : pk.brojCasova ?? 0), 0);
   // Prvi neplaćeni čas (posle potrošenog paketa); dete bez ijedne oznake – prvi čas od danas (ili poslednji).
   const prviNeplaceni: CasZaPlacanje | null =
     sviCasovi.find((c) => {
@@ -218,16 +235,24 @@ export default async function AdminKlijentEditPage({
       <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{n === 1 ? '💰 plaćen ovaj čas' : `💰 od ovde (${n})`}</span>
     );
   };
-  const DugmeAkoPrvi = ({ kljuc }: { kljuc: string }) =>
-    prviNeplaceni && prviNeplaceni.kljuc === kljuc ? (
+  // „💰 6 od ovde“ na svakom času koji nije plaćen (neplaćen ili pre prve oznake) – i na održanim, da
+  // plaćanje može da krene od bilo kog časa (npr. od prvog časa deteta). Na prvom neplaćenom puno dugme.
+  const casPoKljucu = new Map(sviCasovi.map((c) => [c.kljuc, c]));
+  const DugmePlacanja = ({ kljuc }: { kljuc: string }) => {
+    const c = casPoKljucu.get(kljuc);
+    const r = redni[kljuc];
+    if (!c || (r && r[0] <= r[1])) return null;
+    return (
       <OznaciPlacenoDugme
         clientId={client.id}
-        termTypeId={prviNeplaceni.termTypeId}
-        datum={prviNeplaceni.datum}
-        slot={prviNeplaceni.slot}
-        opis={opisCasa(prviNeplaceni)}
+        termTypeId={c.termTypeId}
+        datum={c.datum}
+        slot={c.slot}
+        opis={opisCasa(c)}
+        malo={prviNeplaceni?.kljuc !== kljuc}
       />
-    ) : null;
+    );
+  };
 
   const popustDeteta = Math.min(100, Math.max(0, Number(client.popust_percent ?? 0)));
   const renderTermLink = (p: PredavanjeRow & { term: TermInfo }, isOdrzan: boolean) => {
@@ -273,7 +298,7 @@ export default async function AdminKlijentEditPage({
             </span>
           )}
         </div>
-        <DugmeAkoPrvi kljuc={p.id} />
+        <DugmePlacanja kljuc={p.id} />
       </Link>
     );
   };
@@ -309,7 +334,7 @@ export default async function AdminKlijentEditPage({
           {z.vrsta && ` · ${z.vrsta}`}
           {z.ucionica && ` · ${z.ucionica}`}
         </p>
-        <DugmeAkoPrvi kljuc={z.id} />
+        <DugmePlacanja kljuc={z.id} />
       </Link>
     );
   };
@@ -358,7 +383,7 @@ export default async function AdminKlijentEditPage({
             razlog: o.razlog ?? null,
           }}
         />
-        <DugmeAkoPrvi kljuc={o.id} />
+        <DugmePlacanja kljuc={o.id} />
       </Link>
     );
   };
@@ -426,6 +451,7 @@ export default async function AdminKlijentEditPage({
           </p>
         </div>
         <div className="p-5">
+          {duplePaketi.length > 0 && <UpozorenjeDuple broj={duplePaketi.length} />}
           <PlaceniPaketiSection paketi={paketi} />
         </div>
       </section>
@@ -453,8 +479,9 @@ export default async function AdminKlijentEditPage({
         <div className="border-b border-stone-100 bg-stone-50/80 px-5 py-3">
           <h2 className="text-base font-semibold text-stone-800">Pregled termina</h2>
           <p className="text-xs text-stone-500 mt-0.5">
-            Sortirano po datumu. Termini čije je vreme prošlo automatski se označavaju kao održani. Kao na kalendaru: crveno = nije
-            plaćeno, „x. čas od y plaćenih“ = plaćen, 💰 = odatle je označeno plaćeno, indigo = otkazan a naplaćen, sivo = otkazan.
+            Sortirano po datumu. Termini čije je vreme prošlo automatski se označavaju kao održani. Crveno = nije plaćeno, „x/6“ =
+            plaćen (uvek u paketu od 6), 💰 = odatle je označeno plaćeno, indigo = otkazan a naplaćen, sivo = otkazan. Na svakom
+            neplaćenom času (i održanom) <strong>💰 6 od ovde</strong> označava taj i sledećih 5 časova kao plaćene.
           </p>
         </div>
         {/* Pregled plaćanja – koliko je plaćeno, a koliko nije (sve vrste zajedno) */}
@@ -485,9 +512,15 @@ export default async function AdminKlijentEditPage({
               <div className="text-xl font-bold tabular-nums text-stone-800">{placanje.buduciNepokriveni}</div>
             </div>
           </div>
+          {duplePaketi.length > 0 && (
+            <div className="mt-3">
+              <UpozorenjeDuple broj={duplePaketi.length} />
+            </div>
+          )}
           {placanje.nebrojani > 0 && (
             <p className="mt-2 text-xs text-stone-500">
-              {placanje.nebrojani} {placanje.nebrojani === 1 ? 'čas je' : 'časova je'} pre prve oznake „plaćeno“ – ne broje se.
+              {placanje.nebrojani} {placanje.nebrojani === 1 ? 'čas je' : 'časova je'} pre prve oznake „plaćeno“ – ne broje se. Plaćanje
+              može da krene od bilo kog časa: <strong>💰 6 od ovde</strong> na tom času ispod (i na održanim).
             </p>
           )}
           {prviNeplaceni && (

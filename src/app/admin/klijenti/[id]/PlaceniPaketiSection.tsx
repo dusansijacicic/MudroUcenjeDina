@@ -7,8 +7,18 @@ import toast from 'react-hot-toast';
 import { TIME_SLOTS } from '@/lib/constants';
 import { postaviPlacenePakete } from '@/app/admin/actions';
 
-/** vrstaIzvedena = vrsta kojoj oznaka bez vrste stvarno pripada (najbliži čas sa vrstom, migracija 050). */
-export type PaketKlijentaRow = { id: string; vrsta: string | null; vrstaIzvedena: string | null; odDatum: string; odSlot: number; brojCasova: number; createdAt: string | null };
+/** vrstaIzvedena = vrsta kojoj oznaka bez vrste stvarno pripada (najbliži čas sa vrstom, migracija 050).
+ * zanemarena = dupla oznaka – pala je na već plaćen čas, ne broji se (migracija 063). */
+export type PaketKlijentaRow = {
+  id: string;
+  vrsta: string | null;
+  vrstaIzvedena: string | null;
+  odDatum: string;
+  odSlot: number;
+  brojCasova: number;
+  createdAt: string | null;
+  zanemarena?: boolean;
+};
 
 function getMonday(iso: string): string {
   const d = new Date(iso + 'T12:00:00');
@@ -47,7 +57,7 @@ export default function PlaceniPaketiSection({ paketi }: { paketi: PaketKlijenta
   return (
     <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
       {paketi.map((p) => (
-        <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+        <li key={p.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm${p.zanemarena ? ' bg-amber-50' : ''}`}>
           <Link
             href={`/admin/kalendar?view=nedelja&week=${getMonday(p.odDatum)}&fokus=${p.odDatum}&slot=${p.odSlot}`}
             className="font-medium capitalize text-stone-800 hover:text-amber-700 hover:underline"
@@ -58,7 +68,14 @@ export default function PlaceniPaketiSection({ paketi }: { paketi: PaketKlijenta
           <span className="rounded bg-amber-50 px-1.5 text-xs font-medium text-amber-800">
             {p.vrsta ?? (p.vrstaIzvedena ? `${p.vrstaIzvedena} (čas bez vrste)` : 'Bez vrste')}
           </span>
-          <span className="tabular-nums text-stone-600">{p.brojCasova === 1 ? 'samo taj čas' : `${p.brojCasova} časova`}</span>
+          <span className={`tabular-nums ${p.zanemarena ? 'text-stone-400 line-through' : 'text-stone-600'}`}>
+            {p.brojCasova === 1 ? 'samo taj čas' : `${p.brojCasova} časova`}
+          </span>
+          {p.zanemarena && (
+            <span className="rounded bg-amber-400 px-1.5 text-xs font-bold text-amber-950" title="Pala je na čas koji je već bio plaćen – ne broji se.">
+              ⚠ dupla – ne broji se
+            </span>
+          )}
           {p.createdAt && (
             <span className="text-xs text-stone-400">
               označeno {new Date(p.createdAt).toLocaleDateString('sr-Latn-RS', { timeZone: 'Europe/Belgrade' })}
