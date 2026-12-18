@@ -1,6 +1,6 @@
 'use client';
 
-import { DUPLA_OZNAKA_TEKST, imaDupluOznaku, porukaOdbijenoPlaceno, type Redni } from '@/lib/redni';
+import { DUPLA_OZNAKA_TEKST, PRENETO_TEKST, imaDupluOznaku, jePreneto, porukaOdbijenoPlaceno, type Redni } from '@/lib/redni';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useKalendarRealtime } from '@/lib/use-kalendar-realtime';
@@ -2631,6 +2631,12 @@ function RedniBroj({ redni, uUglu = true }: { redni: Redni; uUglu?: boolean }) {
               ⚠ 2×
             </span>
           )}
+          {/* Plaćanje preneto sa otkazanog/pomerenog časa – ovaj čas je već plaćen; opis u oblačiću. */}
+          {x <= y && jePreneto(redni) && (
+            <span className="font-bold text-emerald-700" title="Plaćanje preneto sa ranijeg (otkazanog) časa">
+              ↪
+            </span>
+          )}
           {x <= y && <span className={x === y ? 'font-bold text-amber-700' : 'font-medium text-emerald-700'}>{x}/{y}</span>}
         </span>
       )}
@@ -2656,7 +2662,9 @@ function redniTitle(redni: Redni | null | undefined): string | undefined {
       : x === y
       ? `${x}. čas od ${y} plaćenih – poslednji plaćeni.`
       : `${x}. čas od ${y} plaćenih – posle njega ostaje još ${y - x} plaćenih.`;
-  return imaDupluOznaku(redni) ? `${tekst}\n\n⚠ ${DUPLA_OZNAKA_TEKST}` : tekst;
+  return [tekst, jePreneto(redni) ? `↪ ${PRENETO_TEKST}` : '', imaDupluOznaku(redni) ? `⚠ ${DUPLA_OZNAKA_TEKST}` : '']
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 function isTestingTerm(term: AdminTerm): boolean {

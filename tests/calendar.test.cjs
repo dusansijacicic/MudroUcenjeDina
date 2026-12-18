@@ -524,6 +524,18 @@ test('a second "paid from here" mark on an already paid class is not saved and i
   assert.equal(stara.queries.some((q) => q.operation === 'delete'), false);
 });
 
+test('paid-class flags: duplicate mark and payment carried over from a cancelled class', () => {
+  const r = loadSource('src/lib/redni.ts');
+  assert.equal(r.imaDupluOznaku([2, 6]), false);
+  assert.equal(r.jePreneto([2, 6]), false);
+  assert.equal(r.imaDupluOznaku([1, 6, 1]), true);
+  assert.equal(r.jePreneto([1, 6, 1]), false);
+  assert.equal(r.jePreneto([1, 1, 2]), true);
+  assert.equal(r.imaDupluOznaku([1, 1, 2]), false);
+  assert.equal(r.imaDupluOznaku([1, 6, 3]) && r.jePreneto([1, 6, 3]), true);
+  assert.equal(r.nijePlacen([7, 6]), true);
+});
+
 test('missing calendar RPC is retried after a minute even with continuous requests', async (t) => {
   let now = 1000, calls = 0;
   t.mock.method(Date, 'now', () => now);

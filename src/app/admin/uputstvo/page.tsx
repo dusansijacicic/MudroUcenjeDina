@@ -196,7 +196,8 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
               <strong>x/6</strong> (samo ako je za dete označeno plaćanje): ovo je x-ti čas u svom paketu od 6 (sve vrste zajedno; uvek
               do 6 – sledeći paket opet kreće od 1/6). <span className="font-bold text-amber-700">6/6</span> narandžasto = poslednji plaćeni
               čas – vreme za naplatu. <strong className="text-amber-800">⚠ 2×</strong> = na tom času je dva puta označeno plaćeno;
-              druga oznaka se ne broji (vidi Označi plaćeno).
+              druga oznaka se ne broji (vidi Označi plaćeno). <strong className="text-emerald-700">↪</strong> = plaćanje preneto sa
+              otkazanog (ili pomerenog) časa – ovaj čas je već plaćen.
               Pređite mišem preko deteta za ceo opis. Dete bez oznake nema znak.
             </li>
             <li>
@@ -415,10 +416,13 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             Ovo je jedini pokazatelj da je plaćeno – uplate ne utiču. Časovi pre prve oznake se ne računaju. Novih 6 može tek od prvog
             časa <strong>posle 6. plaćenog</strong>: oznaka na času koji je već plaćen (npr. dvostruki klik) se ne upisuje – javi se poruka.
             Ranije upisane takve oznake se ne broje (ne produžavaju plaćanje), a kod deteta stoji <strong>⚠ 2×</strong> na kalendaru i
-            upozorenje na profilu – uklonite ih tamo (Plaćeno od (oznake), označene sa ⚠). Brisanje ili otkazivanje časa pomera brojanje, jer se broje
-            samo časovi koji postoje. Časovi bez instruktora, bez učionice ili bez vrste se broje isto kao ostali. Potrebna je migracija
+            upozorenje na profilu – uklonite ih tamo (Plaćeno od (oznake), označene sa ⚠). <strong>Otkazan plaćen čas</strong> (npr.
+            „samo ovaj čas“), ako nije naplaćen, prenosi plaćanje na <strong>prvi sledeći čas</strong> deteta: tamo stoji{' '}
+            <strong className="text-emerald-700">↪</strong> i čas je plaćen, a paket koji je počinjao od tog časa kreće čas kasnije –
+            ništa se ne gubi. Naplaćen otkazan čas troši svoje plaćanje. Obriši bez traga briše i oznaku. Brisanje ili otkazivanje
+            časa pomera brojanje, jer se broje samo časovi koji postoje. Časovi bez instruktora, bez učionice ili bez vrste se broje isto kao ostali. Potrebna je migracija
             057 (do nje se brojalo posebno za svaku vrstu), a za „uvek x/6“ i duple oznake migracija 063 (do nje su se oznake koje se
-            preklapaju sabirale u „x/12“).
+            preklapaju sabirale u „x/12“), a za prenos sa otkazanog časa migracija 064.
           </Napomena>
         </Sekcija>
 

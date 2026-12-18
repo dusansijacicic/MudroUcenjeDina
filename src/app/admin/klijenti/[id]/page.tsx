@@ -106,6 +106,8 @@ export default async function AdminKlijentEditPage({
     createdAt: p.created_at ?? null,
     zanemarena: zanemarene.has(p.id),
   }));
+  // Oznaka čiji čas više ne postoji (otkazan, pomeren) – važi za prvi sledeći čas deteta (064).
+  // Popunjava se niže, kad su poznati svi časovi deteta.
   const duplePaketi = paketi.filter((p) => p.zanemarena);
 
   const uplate: UplataKlijentaRow[] = (uplateRaw ?? []).map((u) => {
@@ -218,6 +220,8 @@ export default async function AdminKlijentEditPage({
     else placanje.buduciNepokriveni++;
   }
   const placenoUOznakama = paketi.reduce((n, pk) => n + (pk.zanemarena ? 0 : pk.brojCasova ?? 0), 0);
+  const trenuciCasova = new Set(sviCasovi.map((c) => `${c.datum}|${c.slot}`));
+  for (const pk of paketi) pk.bezCasa = !pk.zanemarena && !trenuciCasova.has(`${pk.odDatum}|${pk.odSlot}`);
   // Prvi neplaćeni čas (posle potrošenog paketa); dete bez ijedne oznake – prvi čas od danas (ili poslednji).
   const prviNeplaceni: CasZaPlacanje | null =
     sviCasovi.find((c) => {

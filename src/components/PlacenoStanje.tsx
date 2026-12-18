@@ -1,4 +1,4 @@
-import { DUPLA_OZNAKA_TEKST, imaDupluOznaku, type Redni } from '@/lib/redni';
+import { DUPLA_OZNAKA_TEKST, PRENETO_TEKST, imaDupluOznaku, jePreneto, type Redni } from '@/lib/redni';
 
 /**
  * Koji je ovo čas po redu u svom plaćenom paketu i koliko plaćenih ostaje posle njega.
@@ -7,11 +7,20 @@ import { DUPLA_OZNAKA_TEKST, imaDupluOznaku, type Redni } from '@/lib/redni';
  */
 export default function PlacenoStanje({ redni }: { redni: Redni }) {
   const [x, y] = redni;
-  const dupla = imaDupluOznaku(redni) ? (
-    <span className="rounded bg-amber-400 px-2 py-0.5 text-xs font-bold text-amber-950" title={DUPLA_OZNAKA_TEKST}>
-      ⚠ dupla oznaka plaćeno
-    </span>
-  ) : null;
+  const dupla = (
+    <>
+      {imaDupluOznaku(redni) && (
+        <span className="rounded bg-amber-400 px-2 py-0.5 text-xs font-bold text-amber-950" title={DUPLA_OZNAKA_TEKST}>
+          ⚠ dupla oznaka plaćeno
+        </span>
+      )}
+      {x <= y && jePreneto(redni) && (
+        <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800" title={PRENETO_TEKST}>
+          ↪ preneto sa otkazanog časa
+        </span>
+      )}
+    </>
+  );
   if (x > y) {
     return (
       <>

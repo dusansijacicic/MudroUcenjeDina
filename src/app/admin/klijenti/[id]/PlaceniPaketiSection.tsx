@@ -18,6 +18,8 @@ export type PaketKlijentaRow = {
   brojCasova: number;
   createdAt: string | null;
   zanemarena?: boolean;
+  /** Na tom vremenu više nema časa deteta (otkazan, pomeren) – oznaka važi za prvi sledeći čas (064). */
+  bezCasa?: boolean;
 };
 
 function getMonday(iso: string): string {
@@ -71,6 +73,14 @@ export default function PlaceniPaketiSection({ paketi }: { paketi: PaketKlijenta
           <span className={`tabular-nums ${p.zanemarena ? 'text-stone-400 line-through' : 'text-stone-600'}`}>
             {p.brojCasova === 1 ? 'samo taj čas' : `${p.brojCasova} časova`}
           </span>
+          {p.bezCasa && (
+            <span
+              className="rounded bg-emerald-50 px-1.5 text-xs font-semibold text-emerald-800"
+              title="Čas na tom vremenu je otkazan ili pomeren – plaćanje se prenosi na prvi sledeći čas deteta (tamo stoji ↪)."
+            >
+              ↪ čas otkazan – prenosi se na sledeći
+            </span>
+          )}
           {p.zanemarena && (
             <span className="rounded bg-amber-400 px-1.5 text-xs font-bold text-amber-950" title="Pala je na čas koji je već bio plaćen – ne broji se.">
               ⚠ dupla – ne broji se
