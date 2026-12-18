@@ -47,6 +47,7 @@ import CasBezInstruktoraProzor from './CasBezInstruktoraProzor';
 import ZumKalendara from '@/components/ZumKalendara';
 import PlacenoZnak from '@/components/PlacenoZnak';
 import useStickyThead from '@/components/useStickyThead';
+import { BOJE_KALENDARA_PODRAZUMEVANO, bojaZaTekst, svetlaBoja, type BojeKalendara } from '@/lib/kalendar-boje';
 import { NAREDNIH_NEDELJA_COOKIE, NAREDNIH_NEDELJA_DEFAULT, NAREDNIH_NEDELJA_MAX, PODSETNIK_COOKIE, nazivNedelje } from '@/lib/kalendar-nedelje';
 
 const DAY_NAMES = ['Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub', 'Ned'];
@@ -77,6 +78,8 @@ export type PendingZahtevCalendar = {
   client_prezime?: string | null;
   term_type_naziv?: string | null;
   classroom_naziv?: string | null;
+  /** Boja učionice (Admin → Učionice) – naziv učionice na času bez instruktora je u toj boji. */
+  classroom_boja?: string | null;
   client_id?: string | null;
   term_type_id?: string | null;
   /** [x, y] – i čas zakazan bez instruktora ima svoj redni broj od plaćenih (migracija 047). */
@@ -684,6 +687,7 @@ export default function AdminCalendarView({
   trenutnaNedelja,
   zum = 1,
   podsetnikOtvoren: podsetnikOtvorenProp = false,
+  bojeKalendara = BOJE_KALENDARA_PODRAZUMEVANO,
 }: {
   /** Naslov/filteri/legenda iznad kalendara (server-renderovani deo iz page.tsx). */
   headerContent?: React.ReactNode;
@@ -729,6 +733,8 @@ export default function AdminCalendarView({
   zum?: number;
   /** Kvačica u zaglavlju: da li se prikazuje traka sa datumima časova bez instruktora (kolačić, po uređaju). */
   podsetnikOtvoren?: boolean;
+  /** Admin → Podešavanja → Boje na kalendaru: pozadina termina u boji predavača ili bela (raniji izgled). */
+  bojeKalendara?: BojeKalendara;
 }) {
   const router = useRouter();
   const [navigating, startNavigation] = useTransition();
@@ -2588,7 +2594,7 @@ export default function AdminCalendarView({
           </div>
         )}
       </StickyBar>
-      {body}
+      <BojeKalendaraContext.Provider value={bojeKalendara}>{body}</BojeKalendaraContext.Provider>
     </SwapContext.Provider>
   );
 }
@@ -2604,10 +2610,16 @@ const CHILD_ROW_COLORS = [
   { bg: '#ffedd5', bar: '#f97316' }, // narandžasta
 ];
 
-function childRowStyle(index: number) {
+/** bezPozadine (boje „po predavaču“): red deteta je providan – vidi se boja termina, a decu i dalje
+ * razlikuje obojena traka levo. */
+function childRowStyle(index: number, bezPozadine = false): React.CSSProperties {
   const c = CHILD_ROW_COLORS[index % CHILD_ROW_COLORS.length];
-  return { backgroundColor: c.bg, borderLeft: `4px solid ${c.bar}` };
+  return bezPozadine ? { borderLeft: `4px solid ${c.bar}` } : { backgroundColor: c.bg, borderLeft: `4px solid ${c.bar}` };
 }
+
+/** Admin → Podešavanja → Boje na kalendaru. 'predavac': pozadina termina je svetlija boja predavača, čas bez
+ * instruktora je siv (a naziv učionice obojen). 'belo': bela kartica, boja predavača samo na imenu. */
+const BojeKalendaraContext = createContext<BojeKalendara>(BOJE_KALENDARA_PODRAZUMEVANO);
 
 function isUnpaid(redni: Redni | null | undefined): boolean {
   return !!redni && redni[0] > redni[1];
@@ -2693,16 +2705,20 @@ function childRowOffsets(terms: AdminTerm[]): number[] {
  * rowOffset = koliko je dece već prikazano iznad u istom slotu (da boje idu redom kroz ceo slot). */
 function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: number }) {
   const swap = useContext(SwapContext);
+  const uBoji = useContext(BojeKalendaraContext) === 'predavac';
+  const instructorColor = term.instructor?.color ?? DEFAULT_COLOR;
   if (isAutoSpillover(term)) {
     const instructorName = term.instructor ? `${term.instructor.ime} ${term.instructor.prezime}` : '—';
     return (
-      <div className="rounded-lg border-2 border-dashed border-stone-300 p-2 text-xs text-stone-500 bg-stone-50">
+      <div
+        className={`rounded-lg border-2 border-dashed p-2 text-xs text-stone-500${uBoji ? '' : ' border-stone-300 bg-stone-50'}`}
+        style={uBoji ? { backgroundColor: svetlaBoja(instructorColor, 0.1), borderColor: svetlaBoja(instructorColor, 0.45) } : undefined}
+      >
         <span className="font-medium">↳ Nastavak dužeg časa</span>
         <span className="block text-[11px] mt-0.5">{instructorName}</span>
       </div>
     );
   }
-  const instructorColor = term.instructor?.color ?? DEFAULT_COLOR;
   const predavanja = term.predavanja ?? [];
   const instructorName = term.instructor ? `${term.instructor.ime} ${term.instructor.prezime}` : '—';
   const classroomName = term.classroom?.naziv ?? null;
@@ -2710,10 +2726,7 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
   const potentialClients = term.potential_clients ?? [];
   const tt = predavanja[0]?.term_type;
   const vrsta = Array.isArray(tt) ? tt[0]?.naziv : tt?.naziv;
-  const rowStyle = (i: number) => {
-    const c = CHILD_ROW_COLORS[(rowOffset + i) % CHILD_ROW_COLORS.length];
-    return { backgroundColor: c.bg, borderLeft: `4px solid ${c.bar}` };
-  };
+  const rowStyle = (i: number) => childRowStyle(rowOffset + i, uBoji);
 
   // Napomena termina se ne ispisuje u rasporedu – vidi se u oblačiću (prelaz mišem preko termina).
   const napomena = term.napomena && term.napomena !== AUTO_SPILLOVER_NAPOMENA ? term.napomena : null;
@@ -2738,7 +2751,9 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
       }
     >
     <div
-      className="rounded-lg border border-stone-200 bg-white overflow-hidden text-sm"
+      className={`rounded-lg border overflow-hidden text-sm${uBoji ? '' : ' border-stone-200 bg-white'}`}
+      // Boje „po predavaču“: cela kartica u svetlijoj boji predavača (kao blagi hover), okvir malo jači.
+      style={uBoji ? { backgroundColor: svetlaBoja(instructorColor, 0.16), borderColor: svetlaBoja(instructorColor, 0.5) } : undefined}
     >
       <div className="flex items-baseline justify-between gap-1 px-2 py-0.5 text-[11px] leading-tight">
         <span className="font-semibold truncate" style={{ color: instructorColor }}>
@@ -2763,7 +2778,7 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
           )}
           {!isTesting && vrsta && <span className="truncate text-stone-500">{vrsta}</span>}
           {classroomName && (
-            <span className="shrink-0 rounded bg-stone-100 px-1 font-medium text-stone-600">
+            <span className={`shrink-0 rounded px-1 font-medium${uBoji ? ' bg-white/70 text-stone-700' : ' bg-stone-100 text-stone-600'}`}>
               {/* Uzak ekran: samo broj učionice ("2-Sperry" → "uč. 2"). */}
               <span className="lg:hidden">uč. {shortClassroomLabel(classroomName)}</span>
               <span className="hidden lg:inline">{classroomName}</span>
@@ -2970,6 +2985,7 @@ function AdminCellContent({
   maxTerminaPoSlotu: number;
 }) {
   const swap = useContext(SwapContext);
+  const uBoji = useContext(BojeKalendaraContext) === 'predavac';
   const newTermHref = `/admin/termin/novi?date=${emptyDate}&slot=${emptySlot}`;
   const newTestHref = `${newTermHref}&cat=testing`;
   const slotCount = termsInSlot.length;
@@ -3323,7 +3339,7 @@ function AdminCellContent({
             data-zahtev-date={z.date}
             // Izgleda kao običan termin (zaglavlje: instruktor · vrsta · učionica, pa red deteta) – samo
             // umesto instruktora piše „bez instruktora“ i okvir je isprekidan.
-            className={`overflow-hidden rounded-lg border-2 border-dashed bg-white text-sm${
+            className={`overflow-hidden rounded-lg border-2 border-dashed text-sm${uBoji ? ' bg-stone-100' : ' bg-white'}${
               zahtevClickable || zahtevOtvara ? ' cursor-pointer' : zahtevDraggable ? ' cursor-grab' : ''
             }${
               zahtevIzabran
@@ -3336,13 +3352,15 @@ function AdminCellContent({
                 ? ' border-emerald-600 ring-2 ring-offset-1 ring-emerald-500'
                 : zahtevAssignSelected
                 ? ' border-blue-600 ring-2 ring-offset-1 ring-blue-500'
+                : uBoji
+                ? ' border-stone-400'
                 : ' border-amber-400'
             }`}
           >
             <div
-              className="flex items-baseline justify-between gap-1 bg-amber-50 px-2 py-0.5 text-[11px] leading-tight"
+              className={`flex items-baseline justify-between gap-1 px-2 py-0.5 text-[11px] leading-tight${uBoji ? ' bg-stone-200/70' : ' bg-amber-50'}`}
             >
-              <span className="truncate font-semibold text-amber-700">bez instruktora</span>
+              <span className={`truncate font-semibold${uBoji ? ' text-stone-600' : ' text-amber-700'}`}>bez instruktora</span>
               <span className="flex min-w-0 items-baseline gap-1">
                 {z.napomena && (
                   <OblacicDugme oznaka="Prikaži napomenu" className="shrink-0 text-[12px] leading-none">
@@ -3351,7 +3369,11 @@ function AdminCellContent({
                 )}
                 {z.term_type_naziv && <span className="truncate text-stone-500">{z.term_type_naziv}</span>}
                 {z.classroom_naziv && (
-                  <span className="shrink-0 rounded bg-stone-100 px-1 font-medium text-stone-600">
+                  <span
+                    className={`shrink-0 rounded px-1${uBoji ? ' bg-white font-bold' : ' bg-stone-100 font-medium text-stone-600'}`}
+                    // Boje „po predavaču“: naziv učionice u boji učionice (čas još nema predavača).
+                    style={uBoji ? { color: z.classroom_boja ? bojaZaTekst(z.classroom_boja) : '#44403c' } : undefined}
+                  >
                     <span className="lg:hidden">uč. {shortClassroomLabel(z.classroom_naziv)}</span>
                     <span className="hidden lg:inline">{z.classroom_naziv}</span>
                   </span>
@@ -3359,7 +3381,7 @@ function AdminCellContent({
               </span>
             </div>
             <div
-              style={z.redni ? { ...childRowStyle(zahtevRedOd + zi), ...PADDING_ZA_ZNAK } : childRowStyle(zahtevRedOd + zi)}
+              style={z.redni ? { ...childRowStyle(zahtevRedOd + zi, uBoji), ...PADDING_ZA_ZNAK } : childRowStyle(zahtevRedOd + zi, uBoji)}
               className="relative flex flex-wrap items-baseline gap-x-1 px-2 py-1 text-[13px] font-semibold leading-snug text-stone-900 antialiased sm:text-sm"
             >
               <span className={`min-w-0 break-words${zahtevOtkazuje ? ' line-through' : ''}`}>
@@ -3408,13 +3430,13 @@ function AdminCellContent({
         <div
           role={zahtevClickable || zahtevOtvara ? 'button' : undefined}
           onClick={(e) => klikNaZahtev(n.zahtev, e)}
-          className={`rounded-lg border-2 border-dashed border-amber-300 bg-stone-50 p-2 text-xs text-stone-500${
+          className={`rounded-lg border-2 border-dashed p-2 text-xs text-stone-500${uBoji ? ' border-stone-300 bg-stone-100' : ' border-amber-300 bg-stone-50'}${
             zahtevClickable || zahtevOtvara ? ' cursor-pointer' : ''
           }${zahtevNekakoIzabran(n.zahtevId) ? ' ring-2 ring-offset-1 ring-amber-500' : ''}`}
         >
           <span className="font-medium">↳ Nastavak dužeg časa</span>
           <span className="mt-0.5 block text-[11px]">
-            {n.ime} · <span className="text-amber-700">bez instruktora</span>
+            {n.ime} · <span className={uBoji ? 'text-stone-600' : 'text-amber-700'}>bez instruktora</span>
           </span>
         </div>
         </Oblacic>
@@ -4139,6 +4161,7 @@ function AdminMonthView({
   linkSuffix: string;
   base: string;
 }) {
+  const uBoji = useContext(BojeKalendaraContext) === 'predavac';
   const first = new Date(monthStart + 'T12:00:00');
   const year = first.getFullYear();
   const month = first.getMonth();
@@ -4234,9 +4257,15 @@ function AdminMonthView({
                     href={e.href}
                     title={e.title}
                     className={`block truncate rounded px-1 py-0.5 text-[11px] leading-tight text-stone-800 hover:brightness-95 ${
-                      e.zahtev ? 'border border-dashed border-amber-400 bg-amber-50' : 'bg-stone-50'
+                      e.zahtev ? (uBoji ? 'border border-dashed border-stone-400 bg-stone-100' : 'border border-dashed border-amber-400 bg-amber-50') : uBoji ? '' : 'bg-stone-50'
                     }`}
-                    style={e.zahtev ? undefined : { borderLeft: `3px solid ${e.color}` }}
+                    style={
+                      e.zahtev
+                        ? undefined
+                        : uBoji
+                        ? { borderLeft: `3px solid ${e.color}`, backgroundColor: svetlaBoja(e.color, 0.16) }
+                        : { borderLeft: `3px solid ${e.color}` }
+                    }
                   >
                     {e.unpaid && <PlacenoZnak neplacen uUglu={false} className="mr-0.5 inline-flex align-[-3px]" />}
                     <span className="font-semibold tabular-nums">{TIME_SLOTS[e.slot]}</span> {e.text}

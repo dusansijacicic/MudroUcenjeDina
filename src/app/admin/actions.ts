@@ -2849,6 +2849,8 @@ export async function updateAppSetting(key: string, value: string): Promise<{ er
   if (error) return { error: error.message };
   revalidatePath('/admin/podesavanja');
   revalidatePath('/admin/termin/novi');
+  // Npr. „Boje na kalendaru“ – kalendar odmah u novom izgledu.
+  revalidatePath('/admin/kalendar');
   return {};
 }
 

@@ -692,6 +692,11 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             </li>
             <li>Kliknite <Ui>Sačuvaj podešavanja</Ui>.</li>
             <li>
+              <Ui>Boje na kalendaru</Ui>: <Ui>Po predavaču</Ui> – pozadina termina je svetlija boja predavača, a čas bez instruktora je siv
+              sa nazivom učionice u boji učionice (boja se bira u Admin → Učionice). <Ui>Belo (kao ranije)</Ui> – bela kartica, boja
+              predavača samo na imenu, deca u redovima naizmeničnih boja. Klik na izgled ga odmah čuva; važi za sve uređaje.
+            </li>
+            <li>
               <Ui>Veličina slova</Ui>: <Ui>Manja</Ui>, <Ui>Normalna</Ui>, <Ui>Veća</Ui> ili <Ui>Najveća</Ui> – menja se odmah, na svim stranicama
               (i kalendar). Važi za uređaj na kom je izabrana (npr. veća slova na tabletu, normalna na računaru). Instruktori isto biraju u
               svojim Podešavanjima.

@@ -9,6 +9,8 @@ import { cookies } from 'next/headers';
 import SacuvajBekapDugme from './SacuvajBekapDugme';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { BEKAP_CUVA_DANA, listaBekapa } from '@/lib/bekap';
+import BojeKalendaraIzbor from './BojeKalendaraIzbor';
+import { BOJE_KALENDARA_KLJUC, parseBojeKalendara } from '@/lib/kalendar-boje';
 
 export default async function AdminPodesavanjaPage() {
   const { user } = await getAuthedUser();
@@ -41,6 +43,12 @@ export default async function AdminPodesavanjaPage() {
         maxCasovaPoTerminu={maxCasovaPoTerminu}
         maxTerminaPoSlotu={maxTerminaPoSlotu}
       />
+
+      <section className="mt-10 rounded-xl border border-stone-200 bg-white p-4">
+        <h2 className="text-base font-semibold text-stone-800">Boje na kalendaru</h2>
+        <p className="text-sm text-stone-500 mt-1 mb-3">Kako izgledaju termini na admin kalendaru – važi za sve uređaje. Klik na izgled ga odmah čuva.</p>
+        <BojeKalendaraIzbor pocetna={parseBojeKalendara(settings[BOJE_KALENDARA_KLJUC])} />
+      </section>
 
       <section className="mt-10 rounded-xl border border-stone-200 bg-white p-4">
         <h2 className="text-base font-semibold text-stone-800">Veličina slova</h2>

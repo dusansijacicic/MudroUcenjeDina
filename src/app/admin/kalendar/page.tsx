@@ -18,6 +18,7 @@ import PodsetnikPrekidac from './PodsetnikPrekidac';
 import { merenje } from '@/lib/merenje';
 import { readCalendarRpc } from '@/lib/calendar-rpc';
 import { sviRedovi } from '@/lib/svi-redovi';
+import { BOJE_KALENDARA_KLJUC, parseBojeKalendara } from '@/lib/kalendar-boje';
 
 export default async function AdminKalendarPage({
   searchParams,
@@ -175,11 +176,21 @@ export default async function AdminKalendarPage({
   type Podaci = Awaited<ReturnType<typeof viseUpita>>;
 
   // Svi podaci kalendara JEDNIM pozivom ka bazi (migracija 056) – isti oblik kao stari put.
-  const [isAdmin, jedanPoziv] = await Promise.all([
+  // Uz to (paralelno, bez dodatnog čekanja): izgled termina iz Podešavanja i boje učionica (naziv
+  // učionice na času bez instruktora je obojen).
+  const [isAdmin, jedanPoziv, izgledRes, ucioniceBojeRes] = await Promise.all([
     m.meri('admin', adminProvera),
     m.meri('jedan_poziv', readCalendarRpc(adminSupabase, dateFrom, dateTo)),
+    m.meri('izgled', adminSupabase.from('app_settings').select('value').eq('key', BOJE_KALENDARA_KLJUC).maybeSingle()),
+    m.meri('ucionice_boje', adminSupabase.from('classrooms').select('naziv, color')),
   ]);
   if (!isAdmin) redirect('/login');
+  const bojeKalendara = parseBojeKalendara((izgledRes.data as { value?: string } | null)?.value);
+  const bojaUcionice = new Map(
+    ((ucioniceBojeRes.data ?? []) as { naziv: string | null; color: string | null }[])
+      .filter((c) => c.naziv && c.color)
+      .map((c) => [c.naziv as string, c.color as string])
+  );
   let nacin = 'jedan poziv';
   let podaci: Podaci;
   const jp = jedanPoziv.data as Record<string, unknown> | null;
@@ -306,6 +317,7 @@ export default async function AdminKalendarPage({
       client_prezime: (client as { prezime?: string } | null)?.prezime ?? null,
       term_type_naziv: (termType as { naziv?: string } | null)?.naziv ?? null,
       classroom_naziv: (classroom as { naziv?: string } | null)?.naziv ?? null,
+      classroom_boja: bojaUcionice.get((classroom as { naziv?: string } | null)?.naziv ?? '') ?? null,
       client_id: z.client_id as string,
       term_type_id: (z.term_type_id as string | null) ?? null,
       redni: redniPoPredavanju[z.id] ?? null,
@@ -419,7 +431,9 @@ export default async function AdminKalendarPage({
       {legendInstructors.length > 0 && (
         <div className="mb-4 flex flex-wrap items-start gap-4 rounded-lg border border-stone-200 bg-stone-50/80 px-4 py-2 text-sm">
           <div className="flex flex-col gap-1">
-            <span className="font-medium text-stone-600">Legenda boja instruktora (font):</span>
+            <span className="font-medium text-stone-600">
+              Legenda boja instruktora ({bojeKalendara === 'predavac' ? 'pozadina termina' : 'font'}):
+            </span>
             <div className="flex flex-wrap gap-3">
               {legendInstructors.map((i) => (
                 <span key={i.id} className="flex items-center gap-1.5">
@@ -474,6 +488,7 @@ export default async function AdminKalendarPage({
         blockedSlots={blockedSlots}
         placeniPaketi={(paketi ?? []).map((p) => ({ ...p, od_datum: String(p.od_datum).slice(0, 10) })) as PlaceniPaket[]}
         paketiMigracija={paketiMigracija}
+        bojeKalendara={bojeKalendara}
       />
     </div>
   );
