@@ -42,6 +42,48 @@ export function poredajUNizu<T extends { instructor_id: string }>(dani: T[][], o
   return dani.map((d) => [...d].sort(poredi));
 }
 
+/** Mesto u jednom vremenu jednog dana: termin, ili prazno mesto (prazno: true) visine termina `term` –
+ * da termin ispod njega bude u istoj liniji kao isti predavač prethodnog dana. */
+export type MestoUVremenu<T> = { term: T; prazno: boolean };
+
+/** Kao poredajUNizu, ali predavač koji je bio i prethodnog dana UVEK ostaje u istom redu: ako je red iznad
+ * njega tog dana prazan, tu ide prazno mesto (npr. pon: Dina; uto: Dina, Mirjana; sre: [prazno], Mirjana).
+ * Novi predavači tog dana popunjavaju prvo prazne redove odozgo. */
+export function rasporediUTrake<T extends { instructor_id: string }>(dani: T[][], ostalo: (a: T, b: T) => number): MestoUVremenu<T>[][] {
+  const rezultat: MestoUVremenu<T>[][] = [];
+  let juce = new Map<string, number>();
+  poredajUNizu(dani, ostalo).forEach((dan, i) => {
+    const trake: (T | undefined)[] = [];
+    const danas = new Map<string, number>();
+    const novi: T[] = [];
+    for (const t of dan) {
+      const red = juce.get(t.instructor_id);
+      if (red !== undefined && !danas.has(t.instructor_id)) {
+        trake[red] = t;
+        danas.set(t.instructor_id, red);
+      } else novi.push(t);
+    }
+    let slobodan = 0;
+    for (const t of novi) {
+      while (trake[slobodan] !== undefined) slobodan++;
+      trake[slobodan] = t;
+      if (!danas.has(t.instructor_id)) danas.set(t.instructor_id, slobodan);
+    }
+    const prethodni = rezultat[i - 1] ?? [];
+    const mesta: MestoUVremenu<T>[] = [];
+    for (let red = 0; red < trake.length; red++) {
+      const t = trake[red];
+      // Prazan red postoji samo ispod predavača koji nastavlja od juče – juče je taj red bio popunjen (ili
+      // i sam prazan), pa prazno mesto dobija njegovu visinu.
+      if (t) mesta.push({ term: t, prazno: false });
+      else mesta.push({ term: prethodni[red]?.term ?? (trake.find(Boolean) as T), prazno: true });
+    }
+    rezultat.push(mesta);
+    juce = danas;
+  });
+  return rezultat;
+}
+
 /** Predavači po sačuvanom redosledu; oni kojih nema u njemu (npr. novi predavač) idu posle, abecedno po prezimenu. */
 export function poredajPredavace<T extends { id: string; ime?: string | null; prezime?: string | null }>(
   instruktori: T[],

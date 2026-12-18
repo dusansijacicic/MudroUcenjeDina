@@ -875,3 +875,28 @@ test('same instructor in the same time on consecutive days stays in the same lin
   // Bez ponavljanja – samo težina iz Podešavanja.
   assert.deepEqual(ids(poredajUNizu([[t('vuk'), t('caslav')], [t('natasa'), t('dina')]], poTezini)), [['caslav', 'vuk'], ['dina', 'natasa']]);
 });
+test('an empty place keeps a continuing instructor in the same line as the day before', () => {
+  const { rasporediUTrake } = loadSource('src/lib/kalendar-redosled.ts');
+  const tezina = { caslav: 0, dina: 1, mirjana: 2, vuk: 3 };
+  const poTezini = (a, b) => tezina[a.instructor_id] - tezina[b.instructor_id];
+  const t = (id) => ({ instructor_id: id });
+  const prikaz = (dani) => dani.map((d) => d.map((m) => (m.prazno ? `(prazno kao ${m.term.instructor_id})` : m.term.instructor_id)));
+  // Slika 3: pon Dina; uto Dina, Mirjana; sre samo Mirjana → iznad nje prazno mesto (visine Dinine kartice od utorka).
+  assert.deepEqual(prikaz(rasporediUTrake([[t('dina')], [t('dina'), t('mirjana')], [t('mirjana')]], poTezini)), [
+    ['dina'],
+    ['dina', 'mirjana'],
+    ['(prazno kao dina)', 'mirjana'],
+  ]);
+  // Ako u sredu dođe novi predavač, on popuni prazno mesto.
+  assert.deepEqual(prikaz(rasporediUTrake([[t('dina')], [t('dina'), t('mirjana')], [t('mirjana'), t('vuk')]], poTezini)), [
+    ['dina'],
+    ['dina', 'mirjana'],
+    ['vuk', 'mirjana'],
+  ]);
+  // Ranije slike i dalje bez praznih mesta.
+  assert.deepEqual(prikaz(rasporediUTrake([[t('caslav'), t('dina'), t('vuk')], [t('dina'), t('vuk')]], poTezini)), [
+    ['dina', 'vuk', 'caslav'],
+    ['dina', 'vuk'],
+  ]);
+  assert.deepEqual(prikaz(rasporediUTrake([[t('caslav'), t('vuk')], [t('vuk')]], poTezini)), [['vuk', 'caslav'], ['vuk']]);
+});

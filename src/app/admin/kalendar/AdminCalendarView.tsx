@@ -47,7 +47,7 @@ import CasBezInstruktoraProzor from './CasBezInstruktoraProzor';
 import ZumKalendara from '@/components/ZumKalendara';
 import PlacenoZnak from '@/components/PlacenoZnak';
 import useStickyThead from '@/components/useStickyThead';
-import { REDOSLED_TERMINA_PODRAZUMEVANO, poredajUNizu, type RedosledTermina } from '@/lib/kalendar-redosled';
+import { REDOSLED_TERMINA_PODRAZUMEVANO, rasporediUTrake, type MestoUVremenu, type RedosledTermina } from '@/lib/kalendar-redosled';
 import { BOJE_KALENDARA_PODRAZUMEVANO, OKVIR_UDEO, POZADINA_UDEO, bojaZaTekst, svetlaBoja, type BojeKalendara } from '@/lib/kalendar-boje';
 import { NAREDNIH_NEDELJA_COOKIE, NAREDNIH_NEDELJA_DEFAULT, NAREDNIH_NEDELJA_MAX, PODSETNIK_COOKIE, nazivNedelje } from '@/lib/kalendar-nedelje';
 
@@ -561,11 +561,12 @@ function porediUcionice(a: AdminTerm, b: AdminTerm): number {
 type SortTermina = (terms: AdminTerm[]) => AdminTerm[];
 
 /** celija: termini jednog vremena jednog dana. red: isto vreme kroz dane nedelje (redom, i dani bez termina
- * kao prazni) – vraća termine svakog dana poređane. */
-type RedosledTerminaFn = { celija: SortTermina; red: (dani: AdminTerm[][]) => AdminTerm[][] };
+ * kao prazni) – za svaki dan termine poređane, sa eventualnim praznim mestima (Po predavaču). */
+type RedosledTerminaFn = { celija: SortTermina; red: (dani: AdminTerm[][]) => MestoUVremenu<AdminTerm>[][] };
 
+const bezPraznih = (terms: AdminTerm[]) => terms.map((term) => ({ term, prazno: false }));
 const sortByClassroom: SortTermina = (terms) => [...terms].sort(porediUcionice);
-const PO_UCIONICI: RedosledTerminaFn = { celija: sortByClassroom, red: (dani) => dani.map(sortByClassroom) };
+const PO_UCIONICI: RedosledTerminaFn = { celija: sortByClassroom, red: (dani) => dani.map((d) => bezPraznih(sortByClassroom(d))) };
 
 /** Redosled termina u istom vremenu (Admin → Podešavanja): po predavaču – mesto predavača u listi iz
  * Podešavanja je njegova „težina“ – zatim po učionici; ili po učionici pa po predavaču. */
@@ -575,11 +576,12 @@ function napraviRedosledTermina(redosled: RedosledTermina, redosledPredavaca: st
     (tezina.get(a.instructor_id) ?? Number.MAX_SAFE_INTEGER) - (tezina.get(b.instructor_id) ?? Number.MAX_SAFE_INTEGER);
   if (redosled === 'ucionica') {
     const celija: SortTermina = (terms) => [...terms].sort((a, b) => porediUcionice(a, b) || porediPredavace(a, b));
-    return { celija, red: (dani) => dani.map(celija) };
+    return { celija, red: (dani) => dani.map((d) => bezPraznih(celija(d))) };
   }
   const poTezini = (a: AdminTerm, b: AdminTerm) => porediPredavace(a, b) || porediUcionice(a, b);
-  // Isto vreme kroz nedelju: isti predavač u uzastopnim danima ostaje u istoj liniji (vidi poredajUNizu).
-  return { celija: (terms) => [...terms].sort(poTezini), red: (dani) => poredajUNizu(dani, poTezini) };
+  // Isto vreme kroz nedelju: isti predavač u uzastopnim danima ostaje u istoj liniji, i uz prazno mesto
+  // iznad njega ako treba (vidi rasporediUTrake).
+  return { celija: (terms) => [...terms].sort(poTezini), red: (dani) => rasporediUTrake(dani, poTezini) };
 }
 
 const SortTerminaContext = createContext<RedosledTerminaFn>(PO_UCIONICI);
@@ -2999,6 +3001,25 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
   );
 }
 
+/** Termin sa praznim mestima iznad njega (Po predavaču, nedeljni prikaz): prazno mesto je tačno visine
+ * termina u tom redu prethodnog dana (nevidljiva kopija), pa je ovaj termin u istoj liniji kao isti predavač juče. */
+function SaPraznim({ pre, children }: { pre?: AdminTerm[]; children: React.ReactNode }) {
+  if (!pre || pre.length === 0) return <>{children}</>;
+  return (
+    <>
+      {pre.map((visina, i) => (
+        <div key={`prazno-${i}`} className="relative" aria-hidden inert>
+          <div className="invisible">
+            <TermCardVisual term={visina} />
+          </div>
+          <div className="absolute inset-0 rounded-lg border border-dashed border-stone-300 bg-stone-50/50" />
+        </div>
+      ))}
+      {children}
+    </>
+  );
+}
+
 function AdminCellContent({
   termsInSlot,
   otkazaniInSlot,
@@ -3009,8 +3030,11 @@ function AdminCellContent({
   setDraggedTermId,
   onDropCell,
   maxTerminaPoSlotu,
+  prazanIspred,
 }: {
   termsInSlot: AdminTerm[];
+  /** Nedeljni prikaz, Po predavaču: id termina → prazna mesta iznad njega (da bude u liniji sa prethodnim danom). */
+  prazanIspred?: Map<string, AdminTerm[]>;
   otkazaniInSlot: OtkazaniTerminCalendar[];
   pendingZahteviInSlot: PendingZahtevCalendar[];
   emptyDate: string;
@@ -3485,7 +3509,11 @@ function AdminCellContent({
       <div className="space-y-1.5 min-h-[52px] cursor-not-allowed">
         {BlockedBadge}
         {InstructorBlocksBadge}
-        {termsInSlot.map((term, ti) => <TermCardVisual key={term.id} term={term} rowOffset={rowOffsets[ti]} />)}
+        {termsInSlot.map((term, ti) => (
+          <SaPraznim key={term.id} pre={prazanIspred?.get(term.id)}>
+            <TermCardVisual term={term} rowOffset={rowOffsets[ti]} />
+          </SaPraznim>
+        ))}
         {PendingZahteviEntries}
         {!blocked && <div className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs text-red-700">Dete već ima čas u ovo vreme.</div>}
       </div>
@@ -3497,7 +3525,11 @@ function AdminCellContent({
     return (
       <div className="space-y-1.5 min-h-[52px] cursor-not-allowed" title="Izabrani instruktor ne radi u ovo vreme">
         {InstructorBlocksBadge}
-        {termsInSlot.map((term, ti) => <TermCardVisual key={term.id} term={term} rowOffset={rowOffsets[ti]} />)}
+        {termsInSlot.map((term, ti) => (
+          <SaPraznim key={term.id} pre={prazanIspred?.get(term.id)}>
+            <TermCardVisual term={term} rowOffset={rowOffsets[ti]} />
+          </SaPraznim>
+        ))}
         {PendingZahteviEntries}
         <div className="rounded-lg border-2 border-dashed border-red-300 bg-red-50/70 p-2 text-center text-[11px] font-medium text-red-700">
           ⛔ izabrani instruktor ne radi
@@ -3525,7 +3557,11 @@ function AdminCellContent({
         className="group w-full min-h-[52px] cursor-pointer space-y-1.5 text-left text-xs"
       >
         {InstructorBlocksBadge}
-        {termsInSlot.map((term, ti) => <TermCardVisual key={term.id} term={term} rowOffset={rowOffsets[ti]} />)}
+        {termsInSlot.map((term, ti) => (
+          <SaPraznim key={term.id} pre={prazanIspred?.get(term.id)}>
+            <TermCardVisual term={term} rowOffset={rowOffsets[ti]} />
+          </SaPraznim>
+        ))}
         {PendingZahteviEntries}
         <div
           className={`rounded-lg border-2 p-2 text-center transition-colors ${slotCount === 0 && pendingZahteviInSlot.length === 0 ? 'min-h-[52px]' : ''} ${
@@ -3576,8 +3612,9 @@ function AdminCellContent({
       >
         {BlockedBadge}
         {InstructorBlocksBadge}
-        {termsInSlot.map((term, ti) =>
-          isAutoSpillover(term) ? (
+        {termsInSlot.map((term, ti) => (
+          <SaPraznim key={term.id} pre={prazanIspred?.get(term.id)}>
+          {isAutoSpillover(term) ? (
             <TermCardVisual key={term.id} term={term} />
           ) : (
             <Link prefetch={false}
@@ -3593,8 +3630,9 @@ function AdminCellContent({
             >
               <TermCardVisual term={term} rowOffset={rowOffsets[ti]} />
             </Link>
-          )
-        )}
+          )}
+          </SaPraznim>
+        ))}
         {PendingZahteviEntries}
         {isEmpty && !blocked && <span className="block text-stone-400">prazno</span>}
         {blockSelected && <span className="block font-semibold text-stone-800 mt-0.5">⛔ izabrano za blokiranje</span>}
@@ -3679,7 +3717,9 @@ function AdminCellContent({
     >
       {BlockedBadge}
       {InstructorBlocksBadge}
-      {termsInSlot.map((term, ti) => {
+      {termsInSlot.map((term, ti) => (
+        <SaPraznim key={term.id} pre={prazanIspred?.get(term.id)}>
+        {((): React.ReactNode => {
         if (isAutoSpillover(term)) {
           const roditeljId = term.nastavak_of_term_id as string;
           return (
@@ -3723,7 +3763,9 @@ function AdminCellContent({
             <TermCardVisual term={term} rowOffset={rowOffsets[ti]} />
           </Link>
         );
-      })}
+        })()}
+        </SaPraznim>
+      ))}
       {PendingZahteviEntries}
       {canAddParallelTerm ? (
         <>
@@ -3855,21 +3897,37 @@ function AdminWeekView({
   const nedeljeKljuc = nedelje.join(',');
   const poCeliji = useMemo(() => {
     const termini = grupisiPoCeliji(terms, (t) => `${t.date}|${t.slot_index}`);
+    // Po ćeliji: id termina → prazna mesta iznad njega (visina = termin tog reda prethodnog dana).
+    const praznine = new Map<string, Map<string, AdminTerm[]>>();
     // Isto vreme kroz svaku prikazanu nedelju se ređa zajedno (po predavaču: isti predavač u uzastopnim
-    // danima ostaje u istoj liniji).
+    // danima ostaje u istoj liniji, i uz prazno mesto iznad ako treba).
     for (const pocetak of nedeljeKljuc.split(',')) {
       const dani = getWeekDates(pocetak);
       for (let slot = 0; slot < TIME_SLOTS.length; slot++) {
         const kljucevi = dani.map((d) => `${d}|${slot}`);
         if (!kljucevi.some((k) => termini.has(k))) continue;
-        const poredjano = redosledFn.red(kljucevi.map((k) => termini.get(k) ?? []));
+        const mesta = redosledFn.red(kljucevi.map((k) => termini.get(k) ?? []));
         kljucevi.forEach((k, i) => {
-          if (termini.has(k)) termini.set(k, poredjano[i]);
+          if (!termini.has(k)) return;
+          const pravi: AdminTerm[] = [];
+          const ispred = new Map<string, AdminTerm[]>();
+          let prazna: AdminTerm[] = [];
+          for (const m of mesta[i]) {
+            if (m.prazno) prazna.push(m.term);
+            else {
+              pravi.push(m.term);
+              if (prazna.length > 0) ispred.set(m.term.id, prazna);
+              prazna = [];
+            }
+          }
+          termini.set(k, pravi);
+          if (ispred.size > 0) praznine.set(k, ispred);
         });
       }
     }
     return {
       termini,
+      praznine,
       otkazani: grupisiPoCeliji(otkazaniTermini, (ot) => `${ot.term_date}|${ot.slot_index}`),
       zahtevi: grupisiPoCeliji(pendingZahtevi, (z) => `${z.date}|${z.slot_index}`),
     };
@@ -3963,6 +4021,7 @@ function AdminWeekView({
                     >
                       <AdminCellContent
                         termsInSlot={poCeliji.termini.get(`${date}|${slotIndex}`) ?? PRAZNA_CELIJA}
+                        prazanIspred={poCeliji.praznine.get(`${date}|${slotIndex}`)}
                         otkazaniInSlot={poCeliji.otkazani.get(`${date}|${slotIndex}`) ?? PRAZNA_CELIJA}
                         pendingZahteviInSlot={poCeliji.zahtevi.get(`${date}|${slotIndex}`) ?? PRAZNA_CELIJA}
                         emptyDate={date}
