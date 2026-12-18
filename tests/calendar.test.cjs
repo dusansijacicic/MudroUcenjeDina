@@ -857,3 +857,21 @@ test('instructor order from settings: saved order first, new instructors after t
   assert.equal(parseRedosledTermina('ucionica'), 'ucionica');
   assert.equal(parseRedosledTermina('nesto'), 'predavac');
 });
+test('same instructor in the same time on consecutive days stays in the same line', () => {
+  const { poredajUNizu } = loadSource('src/lib/kalendar-redosled.ts');
+  const tezina = { caslav: 0, dina: 1, vuk: 2, natasa: 3 };
+  const poTezini = (a, b) => tezina[a.instructor_id] - tezina[b.instructor_id];
+  const t = (id) => ({ instructor_id: id });
+  const ids = (dani) => dani.map((d) => d.map((x) => x.instructor_id));
+  // Slika 1: Časlav je po težini prvi, ali Dina i Vuk su tu oba dana – oni idu gore, Časlav ispod.
+  assert.deepEqual(ids(poredajUNizu([[t('caslav'), t('dina'), t('vuk')], [t('dina'), t('vuk')]], poTezini)), [['dina', 'vuk', 'caslav'], ['dina', 'vuk']]);
+  // Slika 2: Vuk oba dana → gore; Časlav samo prvog dana → ispod.
+  assert.deepEqual(ids(poredajUNizu([[t('caslav'), t('vuk')], [t('vuk')]], poTezini)), [['vuk', 'caslav'], ['vuk']]);
+  // Dan bez termina prekida niz: ko je u uzastopnim danima ima prednost nad onim ko je tu češće, ali ne zaredom.
+  assert.deepEqual(
+    ids(poredajUNizu([[t('dina'), t('natasa')], [t('natasa')], [], [t('dina')]], poTezini)),
+    [['natasa', 'dina'], ['natasa'], [], ['dina']]
+  );
+  // Bez ponavljanja – samo težina iz Podešavanja.
+  assert.deepEqual(ids(poredajUNizu([[t('vuk'), t('caslav')], [t('natasa'), t('dina')]], poTezini)), [['caslav', 'vuk'], ['dina', 'natasa']]);
+});

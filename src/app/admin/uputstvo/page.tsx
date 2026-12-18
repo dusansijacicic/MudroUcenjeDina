@@ -699,7 +699,9 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
             <li>
               <Ui>Redosled termina u istom vremenu</Ui>: <Ui>Po predavaču</Ui> – svaki predavač je uvek na istom mestu u svakom vremenu,
               po listi ispod (strelicama <Ui>↑</Ui> / <Ui>↓</Ui> se pomera; prvi u listi je prvi u vremenu). Novi predavač ide na kraj
-              dok ga ne pomerite. <Ui>Po učionici</Ui> – učionice abecedno, kao ranije. Svaki klik odmah čuva.
+              dok ga ne pomerite. Predavač koji u istom vremenu ima čas više dana zaredom ide gore, da mu termini u nedelji budu u
+              istoj liniji (kao da se nadovezuju); lista važi za ostale. <Ui>Po učionici</Ui> – učionice abecedno, kao ranije. Svaki klik
+              odmah čuva.
             </li>
             <li>
               <Ui>Veličina slova</Ui>: <Ui>Manja</Ui>, <Ui>Normalna</Ui>, <Ui>Veća</Ui> ili <Ui>Najveća</Ui> – menja se odmah, na svim stranicama
