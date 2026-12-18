@@ -213,6 +213,7 @@ const Calendar = loadSource('src/app/dashboard/CalendarView.tsx', {
   '@/components/Oblacic': { __esModule: true, default: ({ children }) => children, OblacicRed: ({ children }) => children, OblacicDugme: ({ children }) => children },
   '@/components/ZumKalendara': loadSource('src/components/ZumKalendara.tsx', { '@/lib/kalendar-zum': loadSource('src/lib/kalendar-zum.ts') }),
   '@/lib/constants': constants,
+  '@/lib/kalendar-boje': loadSource('src/lib/kalendar-boje.ts'),
   '@/app/dashboard/termin/actions': { moveTermAsInstructor() {} },
 }).default;
 const otherTerm = {

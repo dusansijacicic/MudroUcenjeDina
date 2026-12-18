@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { updateAppSetting } from '@/app/admin/actions';
-import { BOJE_KALENDARA_KLJUC, svetlaBoja, type BojeKalendara } from '@/lib/kalendar-boje';
+import { BOJE_KALENDARA_KLJUC, OKVIR_UDEO, POZADINA_UDEO, svetlaBoja, type BojeKalendara } from '@/lib/kalendar-boje';
 
 const PRIMER_PREDAVAC = '#7c3aed';
 const PRIMER_UCIONICA = '#0ea5e9';
@@ -16,7 +16,7 @@ function Primer({ izgled }: { izgled: BojeKalendara }) {
     <div className="mt-2 grid gap-1.5 text-[11px] leading-tight">
       <div
         className={`overflow-hidden rounded-md border${uBoji ? '' : ' border-stone-200 bg-white'}`}
-        style={uBoji ? { backgroundColor: svetlaBoja(PRIMER_PREDAVAC, 0.16), borderColor: svetlaBoja(PRIMER_PREDAVAC, 0.5) } : undefined}
+        style={uBoji ? { backgroundColor: svetlaBoja(PRIMER_PREDAVAC, POZADINA_UDEO), borderColor: svetlaBoja(PRIMER_PREDAVAC, OKVIR_UDEO) } : undefined}
       >
         <div className="flex justify-between gap-1 px-1.5 py-0.5">
           <span className="font-semibold" style={{ color: PRIMER_PREDAVAC }}>Ana P.</span>

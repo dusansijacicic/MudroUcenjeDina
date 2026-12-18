@@ -12,6 +12,11 @@ export function parseBojeKalendara(v: string | null | undefined): BojeKalendara 
   return v === 'belo' || v === 'predavac' ? v : BOJE_KALENDARA_PODRAZUMEVANO;
 }
 
+/** Koliko boje predavača ima u pozadini termina i u okviru (ostalo je belo). Dovoljno jako da se 6 boja
+ * jasno razlikuje, a imena dece i dalje lako čitaju. */
+export const POZADINA_UDEO = 0.22;
+export const OKVIR_UDEO = 0.55;
+
 function uRgb(boja: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(boja.trim());
   if (!m) return null;

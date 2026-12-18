@@ -7,6 +7,7 @@ import KalendarVeza from '@/components/KalendarVeza';
 import ZumKalendara from '@/components/ZumKalendara';
 import Oblacic, { OblacicDugme, OblacicRed } from '@/components/Oblacic';
 import { TIME_SLOTS, AUTO_SPILLOVER_NAPOMENA } from '@/lib/constants';
+import { bojaZaTekst } from '@/lib/kalendar-boje';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { moveTermAsInstructor } from '@/app/dashboard/termin/actions';
@@ -336,7 +337,8 @@ function CalendarViewInner({
 
 function OtherTermCard({ term, own = false }: { term: OtherTerm; own?: boolean }) {
   const isTesting = term.term_category?.is_testing === true;
-  const textColor = term.instructor?.color ?? '#475569';
+  // Svetla boja predavača (npr. žuta) se za tekst malo potamni da se čita.
+  const textColor = bojaZaTekst(term.instructor?.color ?? '#475569');
   const names = isTesting
     ? (term.potential_clients ?? []).map((pc) => ({ id: pc.id, name: `${pc.ime} ${pc.prezime ?? ''}`.trim() }))
     : (term.predavanja ?? []).map((p) => ({ id: p.id, name: p.client ? `${p.client.ime} ${p.client.prezime}`.trim() : '—' }));
@@ -947,7 +949,7 @@ function CalendarMonth({
                   <Link prefetch={false}
                     href={`/dashboard?view=dan&day=${date}${linkSuffix}`}
                     className="text-xs hover:underline"
-                    style={{ color: instructorColor }}
+                    style={{ color: bojaZaTekst(instructorColor) }}
                   >
                     {slotCount} termin(a)
                   </Link>

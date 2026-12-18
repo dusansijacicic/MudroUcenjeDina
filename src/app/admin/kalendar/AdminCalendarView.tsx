@@ -47,7 +47,7 @@ import CasBezInstruktoraProzor from './CasBezInstruktoraProzor';
 import ZumKalendara from '@/components/ZumKalendara';
 import PlacenoZnak from '@/components/PlacenoZnak';
 import useStickyThead from '@/components/useStickyThead';
-import { BOJE_KALENDARA_PODRAZUMEVANO, bojaZaTekst, svetlaBoja, type BojeKalendara } from '@/lib/kalendar-boje';
+import { BOJE_KALENDARA_PODRAZUMEVANO, OKVIR_UDEO, POZADINA_UDEO, bojaZaTekst, svetlaBoja, type BojeKalendara } from '@/lib/kalendar-boje';
 import { NAREDNIH_NEDELJA_COOKIE, NAREDNIH_NEDELJA_DEFAULT, NAREDNIH_NEDELJA_MAX, PODSETNIK_COOKIE, nazivNedelje } from '@/lib/kalendar-nedelje';
 
 const DAY_NAMES = ['Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub', 'Ned'];
@@ -2712,7 +2712,7 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
     return (
       <div
         className={`rounded-lg border-2 border-dashed p-2 text-xs text-stone-500${uBoji ? '' : ' border-stone-300 bg-stone-50'}`}
-        style={uBoji ? { backgroundColor: svetlaBoja(instructorColor, 0.1), borderColor: svetlaBoja(instructorColor, 0.45) } : undefined}
+        style={uBoji ? { backgroundColor: svetlaBoja(instructorColor, POZADINA_UDEO / 2), borderColor: svetlaBoja(instructorColor, OKVIR_UDEO) } : undefined}
       >
         <span className="font-medium">↳ Nastavak dužeg časa</span>
         <span className="block text-[11px] mt-0.5">{instructorName}</span>
@@ -2753,10 +2753,11 @@ function TermCardVisual({ term, rowOffset = 0 }: { term: AdminTerm; rowOffset?: 
     <div
       className={`rounded-lg border overflow-hidden text-sm${uBoji ? '' : ' border-stone-200 bg-white'}`}
       // Boje „po predavaču“: cela kartica u svetlijoj boji predavača (kao blagi hover), okvir malo jači.
-      style={uBoji ? { backgroundColor: svetlaBoja(instructorColor, 0.16), borderColor: svetlaBoja(instructorColor, 0.5) } : undefined}
+      style={uBoji ? { backgroundColor: svetlaBoja(instructorColor, POZADINA_UDEO), borderColor: svetlaBoja(instructorColor, OKVIR_UDEO) } : undefined}
     >
       <div className="flex items-baseline justify-between gap-1 px-2 py-0.5 text-[11px] leading-tight">
-        <span className="font-semibold truncate" style={{ color: instructorColor }}>
+        {/* Svetla boja (npr. žuta) se za tekst malo potamni da se ime čita. */}
+        <span className="font-semibold truncate" style={{ color: bojaZaTekst(instructorColor) }}>
           <span className="lg:hidden">
             {term.instructor ? shortInstructorLabel(term.instructor.ime, term.instructor.prezime) : '—'}
           </span>
@@ -4263,7 +4264,7 @@ function AdminMonthView({
                       e.zahtev
                         ? undefined
                         : uBoji
-                        ? { borderLeft: `3px solid ${e.color}`, backgroundColor: svetlaBoja(e.color, 0.16) }
+                        ? { borderLeft: `3px solid ${e.color}`, backgroundColor: svetlaBoja(e.color, POZADINA_UDEO) }
                         : { borderLeft: `3px solid ${e.color}` }
                     }
                   >

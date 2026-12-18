@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { TIME_SLOTS } from '@/lib/constants';
+import { bojaZaTekst } from '@/lib/kalendar-boje';
 import type { UcenikTerm } from './page';
 
 const DAY_NAMES = ['Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub', 'Ned'];
@@ -86,7 +87,7 @@ export default function UcenikCalendarView({
                       style={{
                         borderColor: term.classroom?.color ?? '#64748b',
                         backgroundColor: `${term.classroom?.color ?? '#64748b'}20`,
-                        color: term.instructor?.color ?? '#0d9488',
+                        color: bojaZaTekst(term.instructor?.color ?? '#0d9488'),
                       }}
                     >
                       <span className="font-semibold">
@@ -165,7 +166,7 @@ export default function UcenikCalendarView({
                           style={{
                             borderColor: term.classroom?.color ?? '#64748b',
                             backgroundColor: `${term.classroom?.color ?? '#64748b'}20`,
-                            color: term.instructor?.color ?? '#0d9488',
+                            color: bojaZaTekst(term.instructor?.color ?? '#0d9488'),
                           }}
                         >
                           <span className="font-semibold">
