@@ -697,6 +697,11 @@ export default async function AdminUputstvoPage({ searchParams }: { searchParams
               predavača samo na imenu, deca u redovima naizmeničnih boja. Klik na izgled ga odmah čuva; važi za sve uređaje.
             </li>
             <li>
+              <Ui>Redosled termina u istom vremenu</Ui>: <Ui>Po predavaču</Ui> – svaki predavač je uvek na istom mestu u svakom vremenu,
+              po listi ispod (strelicama <Ui>↑</Ui> / <Ui>↓</Ui> se pomera; prvi u listi je prvi u vremenu). Novi predavač ide na kraj
+              dok ga ne pomerite. <Ui>Po učionici</Ui> – učionice abecedno, kao ranije. Svaki klik odmah čuva.
+            </li>
+            <li>
               <Ui>Veličina slova</Ui>: <Ui>Manja</Ui>, <Ui>Normalna</Ui>, <Ui>Veća</Ui> ili <Ui>Najveća</Ui> – menja se odmah, na svim stranicama
               (i kalendar). Važi za uređaj na kom je izabrana (npr. veća slova na tabletu, normalna na računaru). Instruktori isto biraju u
               svojim Podešavanjima.

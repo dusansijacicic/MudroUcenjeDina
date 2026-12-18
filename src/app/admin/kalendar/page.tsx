@@ -19,6 +19,7 @@ import { merenje } from '@/lib/merenje';
 import { readCalendarRpc } from '@/lib/calendar-rpc';
 import { sviRedovi } from '@/lib/svi-redovi';
 import { BOJE_KALENDARA_KLJUC, parseBojeKalendara } from '@/lib/kalendar-boje';
+import { REDOSLED_PREDAVACA_KLJUC, REDOSLED_TERMINA_KLJUC, parseRedosledTermina, poredajPredavace } from '@/lib/kalendar-redosled';
 
 export default async function AdminKalendarPage({
   searchParams,
@@ -176,16 +177,21 @@ export default async function AdminKalendarPage({
   type Podaci = Awaited<ReturnType<typeof viseUpita>>;
 
   // Svi podaci kalendara JEDNIM pozivom ka bazi (migracija 056) – isti oblik kao stari put.
-  // Uz to (paralelno, bez dodatnog čekanja): izgled termina iz Podešavanja i boje učionica (naziv
-  // učionice na času bez instruktora je obojen).
+  // Uz to (paralelno, bez dodatnog čekanja): izgled i redosled termina iz Podešavanja i boje učionica
+  // (naziv učionice na času bez instruktora je obojen).
   const [isAdmin, jedanPoziv, izgledRes, ucioniceBojeRes] = await Promise.all([
     m.meri('admin', adminProvera),
     m.meri('jedan_poziv', readCalendarRpc(adminSupabase, dateFrom, dateTo)),
-    m.meri('izgled', adminSupabase.from('app_settings').select('value').eq('key', BOJE_KALENDARA_KLJUC).maybeSingle()),
+    m.meri(
+      'izgled',
+      adminSupabase.from('app_settings').select('key, value').in('key', [BOJE_KALENDARA_KLJUC, REDOSLED_TERMINA_KLJUC, REDOSLED_PREDAVACA_KLJUC])
+    ),
     m.meri('ucionice_boje', adminSupabase.from('classrooms').select('naziv, color')),
   ]);
   if (!isAdmin) redirect('/login');
-  const bojeKalendara = parseBojeKalendara((izgledRes.data as { value?: string } | null)?.value);
+  const izgled = new Map(((izgledRes.data ?? []) as { key: string; value: string }[]).map((r) => [r.key, r.value]));
+  const bojeKalendara = parseBojeKalendara(izgled.get(BOJE_KALENDARA_KLJUC));
+  const redosledTermina = parseRedosledTermina(izgled.get(REDOSLED_TERMINA_KLJUC));
   const bojaUcionice = new Map(
     ((ucioniceBojeRes.data ?? []) as { naziv: string | null; color: string | null }[])
       .filter((c) => c.naziv && c.color)
@@ -489,6 +495,9 @@ export default async function AdminKalendarPage({
         placeniPaketi={(paketi ?? []).map((p) => ({ ...p, od_datum: String(p.od_datum).slice(0, 10) })) as PlaceniPaket[]}
         paketiMigracija={paketiMigracija}
         bojeKalendara={bojeKalendara}
+        redosledTermina={redosledTermina}
+        // Svi predavači (i neaktivni – i oni mogu imati stare termine), po redosledu iz Podešavanja.
+        redosledPredavaca={poredajPredavace(instructorsList ?? [], izgled.get(REDOSLED_PREDAVACA_KLJUC)).map((i) => i.id)}
       />
     </div>
   );

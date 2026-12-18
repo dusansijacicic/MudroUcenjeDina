@@ -47,6 +47,7 @@ import CasBezInstruktoraProzor from './CasBezInstruktoraProzor';
 import ZumKalendara from '@/components/ZumKalendara';
 import PlacenoZnak from '@/components/PlacenoZnak';
 import useStickyThead from '@/components/useStickyThead';
+import { REDOSLED_TERMINA_PODRAZUMEVANO, type RedosledTermina } from '@/lib/kalendar-redosled';
 import { BOJE_KALENDARA_PODRAZUMEVANO, OKVIR_UDEO, POZADINA_UDEO, bojaZaTekst, svetlaBoja, type BojeKalendara } from '@/lib/kalendar-boje';
 import { NAREDNIH_NEDELJA_COOKIE, NAREDNIH_NEDELJA_DEFAULT, NAREDNIH_NEDELJA_MAX, PODSETNIK_COOKIE, nazivNedelje } from '@/lib/kalendar-nedelje';
 
@@ -548,19 +549,36 @@ function formatWeekLabel(start: string): string {
 }
 
 /** Isti redosled učionica u svakom slotu (npr. uvek 1-Buzan pa 2-Sperry) – bez učionice na kraju. */
-function sortByClassroom(terms: AdminTerm[]): AdminTerm[] {
-  return [...terms].sort((a, b) => {
-    const an = a.classroom?.naziv;
-    const bn = b.classroom?.naziv;
-    if (!an && !bn) return 0;
-    if (!an) return 1;
-    if (!bn) return -1;
-    return an.localeCompare(bn, 'sr-Latn-RS');
-  });
+function porediUcionice(a: AdminTerm, b: AdminTerm): number {
+  const an = a.classroom?.naziv;
+  const bn = b.classroom?.naziv;
+  if (!an && !bn) return 0;
+  if (!an) return 1;
+  if (!bn) return -1;
+  return an.localeCompare(bn, 'sr-Latn-RS');
 }
 
-function termsByKey(terms: AdminTerm[], date: string, slot: number): AdminTerm[] {
-  return sortByClassroom(terms.filter((t) => t.date === date && t.slot_index === slot));
+type SortTermina = (terms: AdminTerm[]) => AdminTerm[];
+
+const sortByClassroom: SortTermina = (terms) => [...terms].sort(porediUcionice);
+
+/** Redosled termina u istom vremenu (Admin → Podešavanja): po predavaču – mesto predavača u listi iz
+ * Podešavanja je njegova „težina“, pa je isti predavač uvek na istom mestu – zatim po učionici; ili obrnuto. */
+function napraviSortTermina(redosled: RedosledTermina, redosledPredavaca: string[]): SortTermina {
+  const tezina = new Map(redosledPredavaca.map((id, i) => [id, i]));
+  const porediPredavace = (a: AdminTerm, b: AdminTerm) =>
+    (tezina.get(a.instructor_id) ?? Number.MAX_SAFE_INTEGER) - (tezina.get(b.instructor_id) ?? Number.MAX_SAFE_INTEGER);
+  return (terms) =>
+    [...terms].sort((a, b) =>
+      redosled === 'predavac' ? porediPredavace(a, b) || porediUcionice(a, b) : porediUcionice(a, b) || porediPredavace(a, b)
+    );
+}
+
+const SortTerminaContext = createContext<SortTermina>(sortByClassroom);
+const BEZ_REDOSLEDA_PREDAVACA: string[] = [];
+
+function termsByKey(terms: AdminTerm[], date: string, slot: number, sortTermina: SortTermina): AdminTerm[] {
+  return sortTermina(terms.filter((t) => t.date === date && t.slot_index === slot));
 }
 
 /** Abecedno sortira po imenu+prezimenu ("sr-Latn-RS") – koristi se svuda gde se prikazuje raspored dece. */
@@ -688,6 +706,8 @@ export default function AdminCalendarView({
   zum = 1,
   podsetnikOtvoren: podsetnikOtvorenProp = false,
   bojeKalendara = BOJE_KALENDARA_PODRAZUMEVANO,
+  redosledTermina = REDOSLED_TERMINA_PODRAZUMEVANO,
+  redosledPredavaca = BEZ_REDOSLEDA_PREDAVACA,
 }: {
   /** Naslov/filteri/legenda iznad kalendara (server-renderovani deo iz page.tsx). */
   headerContent?: React.ReactNode;
@@ -735,9 +755,14 @@ export default function AdminCalendarView({
   podsetnikOtvoren?: boolean;
   /** Admin → Podešavanja → Boje na kalendaru: pozadina termina u boji predavača ili bela (raniji izgled). */
   bojeKalendara?: BojeKalendara;
+  /** Admin → Podešavanja: termini u istom vremenu po predavaču ili po učionici. */
+  redosledTermina?: RedosledTermina;
+  /** Id-jevi predavača po redosledu iz Podešavanja (mesto = težina pri sortiranju po predavaču). */
+  redosledPredavaca?: string[];
 }) {
   const router = useRouter();
   const [navigating, startNavigation] = useTransition();
+  const sortTermina = useMemo(() => napraviSortTermina(redosledTermina, redosledPredavaca), [redosledTermina, redosledPredavaca]);
   const [mutationPending, startMutation] = useTransition();
   const mutationInFlight = useRef(false);
   const [refreshAfterMutation, setRefreshAfterMutation] = useState<number | null>(null);
@@ -2594,7 +2619,9 @@ export default function AdminCalendarView({
           </div>
         )}
       </StickyBar>
-      <BojeKalendaraContext.Provider value={bojeKalendara}>{body}</BojeKalendaraContext.Provider>
+      <BojeKalendaraContext.Provider value={bojeKalendara}>
+        <SortTerminaContext.Provider value={sortTermina}>{body}</SortTerminaContext.Provider>
+      </BojeKalendaraContext.Provider>
     </SwapContext.Provider>
   );
 }
@@ -3816,15 +3843,16 @@ function AdminWeekView({
   const dates = nedelje.flatMap((w) => getWeekDates(w));
   // Jednom po promeni podataka: termini/otkazani/zahtevi po "datum|vreme" – umesto da svaka ćelija
   // (do 16 × 63) prolazi kroz sve termine prikazanog perioda.
+  const sortTermina = useContext(SortTerminaContext);
   const poCeliji = useMemo(() => {
     const termini = grupisiPoCeliji(terms, (t) => `${t.date}|${t.slot_index}`);
-    for (const [k, lista] of termini) termini.set(k, sortByClassroom(lista));
+    for (const [k, lista] of termini) termini.set(k, sortTermina(lista));
     return {
       termini,
       otkazani: grupisiPoCeliji(otkazaniTermini, (ot) => `${ot.term_date}|${ot.slot_index}`),
       zahtevi: grupisiPoCeliji(pendingZahtevi, (z) => `${z.date}|${z.slot_index}`),
     };
-  }, [terms, otkazaniTermini, pendingZahtevi]);
+  }, [terms, otkazaniTermini, pendingZahtevi, sortTermina]);
 
   // Pomera prikaz na početak prethodne/sledeće nedelje (kolona sa vremenom ostaje levo, pa se ona oduzima).
   const kliziNedelju = (smer: 1 | -1) => {
@@ -4057,10 +4085,11 @@ function AdminDayAgenda({
   onDropCell: (date: string, slot: number) => void | Promise<void>;
   maxTerminaPoSlotu: number;
 }) {
+  const sortTermina = useContext(SortTerminaContext);
   return (
     <div className="rounded-xl border-2 border-stone-700 bg-white divide-y divide-stone-600">
       {TIME_SLOTS.map((time, slotIndex) => {
-        const termsInSlot = termsByKey(terms, date, slotIndex);
+        const termsInSlot = termsByKey(terms, date, slotIndex, sortTermina);
         const otkazaniInSlot = otkazaniTermini.filter((ot) => ot.term_date === date && ot.slot_index === slotIndex);
         const pendingZahteviInSlot = pendingZahtevi.filter((z) => z.date === date && z.slot_index === slotIndex);
         return (
@@ -4163,6 +4192,7 @@ function AdminMonthView({
   base: string;
 }) {
   const uBoji = useContext(BojeKalendaraContext) === 'predavac';
+  const sortTermina = useContext(SortTerminaContext);
   const first = new Date(monthStart + 'T12:00:00');
   const year = first.getFullYear();
   const month = first.getMonth();
@@ -4182,7 +4212,8 @@ function AdminMonthView({
     if (list) list.push(e);
     else entriesByDate.set(date, [e]);
   };
-  for (const t of terms) {
+  // Isti redosled kao u nedelji (posle se sortira po vremenu, a sort zadržava ovaj redosled unutar vremena).
+  for (const t of sortTermina(terms)) {
     if (isAutoSpillover(t)) continue;
     const time = TIME_SLOTS[t.slot_index] ?? '';
     const testing = isTestingTerm(t);

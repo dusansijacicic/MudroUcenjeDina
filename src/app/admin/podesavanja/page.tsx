@@ -11,6 +11,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { BEKAP_CUVA_DANA, listaBekapa } from '@/lib/bekap';
 import BojeKalendaraIzbor from './BojeKalendaraIzbor';
 import { BOJE_KALENDARA_KLJUC, parseBojeKalendara } from '@/lib/kalendar-boje';
+import RedosledTerminaIzbor from './RedosledTerminaIzbor';
+import { REDOSLED_PREDAVACA_KLJUC, REDOSLED_TERMINA_KLJUC, parseRedosledTermina, poredajPredavace } from '@/lib/kalendar-redosled';
 
 export default async function AdminPodesavanjaPage() {
   const { user } = await getAuthedUser();
@@ -19,7 +21,15 @@ export default async function AdminPodesavanjaPage() {
   const isAdmin = await getIsAdmin();
   if (!isAdmin) redirect('/login');
 
-  const [settings, arhiva] = await Promise.all([getAppSettings(), listaBekapa(createAdminClient())]);
+  const admin = createAdminClient();
+  const [settings, arhiva, { data: instruktoriRaw }] = await Promise.all([
+    getAppSettings(),
+    listaBekapa(admin),
+    admin.from('instructors').select('id, ime, prezime, color, aktivan'),
+  ]);
+  const aktivniPredavaci = ((instruktoriRaw ?? []) as { id: string; ime: string | null; prezime: string | null; color: string | null; aktivan?: boolean }[])
+    .filter((i) => i.aktivan !== false)
+    .map((i) => ({ id: i.id, ime: i.ime ?? '', prezime: i.prezime ?? '', color: i.color }));
   const bekapi = arhiva.bekapi;
   const danas = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Belgrade' });
   const juceDan = new Date(`${danas}T12:00:00Z`);
@@ -48,6 +58,15 @@ export default async function AdminPodesavanjaPage() {
         <h2 className="text-base font-semibold text-stone-800">Boje na kalendaru</h2>
         <p className="text-sm text-stone-500 mt-1 mb-3">Kako izgledaju termini na admin kalendaru – važi za sve uređaje. Klik na izgled ga odmah čuva.</p>
         <BojeKalendaraIzbor pocetna={parseBojeKalendara(settings[BOJE_KALENDARA_KLJUC])} />
+      </section>
+
+      <section className="mt-6 rounded-xl border border-stone-200 bg-white p-4">
+        <h2 className="text-base font-semibold text-stone-800">Redosled termina u istom vremenu</h2>
+        <p className="text-sm text-stone-500 mt-1 mb-3">Kad je u isto vreme više termina, kojim redom se ređaju na admin kalendaru – važi za sve uređaje.</p>
+        <RedosledTerminaIzbor
+          pocetniRedosled={parseRedosledTermina(settings[REDOSLED_TERMINA_KLJUC])}
+          pocetniPredavaci={poredajPredavace(aktivniPredavaci, settings[REDOSLED_PREDAVACA_KLJUC])}
+        />
       </section>
 
       <section className="mt-10 rounded-xl border border-stone-200 bg-white p-4">

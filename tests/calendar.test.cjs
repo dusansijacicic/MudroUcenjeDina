@@ -840,3 +840,20 @@ test('instructor statistics: held, scheduled, cancelled, by type, value and paym
   assert.deepEqual(p['prosli-mesec'], ['2025-12-01', '2025-12-31']);
   assert.deepEqual(p['30-dana'], ['2025-12-17', '2026-01-15']);
 });
+test('instructor order from settings: saved order first, new instructors after them alphabetically', () => {
+  const { poredajPredavace, parseRedosledTermina } = loadSource('src/lib/kalendar-redosled.ts');
+  const predavaci = [
+    { id: 'a', ime: 'Vuk', prezime: 'Rosić' },
+    { id: 'b', ime: 'Dina', prezime: 'Mateja' },
+    { id: 'c', ime: 'Nataša', prezime: 'Nešić' },
+    { id: 'd', ime: 'Časlav', prezime: 'Mančić' },
+  ];
+  // Sačuvan redosled (obrisan predavač u njemu se preskače), pa ostali abecedno po prezimenu.
+  assert.deepEqual(poredajPredavace(predavaci, JSON.stringify(['c', 'a', 'obrisan'])).map((p) => p.id), ['c', 'a', 'd', 'b']);
+  // Ništa sačuvano ili pokvarena vrednost → abecedno.
+  assert.deepEqual(poredajPredavace(predavaci, 'nije json').map((p) => p.id), ['d', 'b', 'c', 'a']);
+  assert.deepEqual(poredajPredavace(predavaci, undefined).map((p) => p.id), ['d', 'b', 'c', 'a']);
+  assert.equal(parseRedosledTermina(undefined), 'predavac');
+  assert.equal(parseRedosledTermina('ucionica'), 'ucionica');
+  assert.equal(parseRedosledTermina('nesto'), 'predavac');
+});
